@@ -89,9 +89,10 @@ Reported honestly. Nothing here is a roadmap promise.
 1. **Linux ignores per-site permission rules.** The rules are stored and the
    Windows shell enforces them; the GTK shell still denies every permission
    request unconditionally.
-2. **Linux has no settings UI for session mode, search engines or site rules.**
-   The preferences exist and are read; there is no control to change them, so in
-   practice Linux is always a Private Session with the built-in engine list.
+2. **Linux has no settings UI for session mode or site rules.** Search engines are
+   selectable from the main menu (persisted in `prefs.json`); the session-mode and
+   site-rule preferences are read but have no control, so in practice Linux is
+   always a Private Session.
 3. **Recently-closed depth differs.** 20 entries in the shared core, 10 in the
    GTK shell's own list.
 4. **Linux downloads have no manager.** A completion dialog only: no list, no
@@ -108,10 +109,10 @@ Reported honestly. Nothing here is a roadmap promise.
 
 ### Fixes prepared for 0.2.4 (local, not published)
 
-- **#11 (enhancement):** Added GronnFalk as a built-in search engine preset in `rc-core` (shared by Windows shell).
+- **#11 (enhancement):** Added GronnFalk as a built-in search engine preset in `rc-core` (shared by Windows shell); the Linux shell now reads `prefs.engine`, gets a **Search engine** menu, and builds its new-tab form from the active engine template.
 - **#12 (bug, Linux):** Ignore WebKit "Frame load interrupted" load failures to avoid false error pages when navigation is superseded/downloaded.
 - **#13 (bug, Windows):** Removed literal `</style>` text from `chrome.html` comment and made theme injection use a concatenated closing tag to avoid layout breakage/parsing issues.
-- **Verification (local):** `cargo fmt --check` passed; `cargo test -p rc-core` passed (46 tests). Workspace/Linux/Windows release builds were started locally during this session (see CI for authoritative cross-platform results).
+- **Verification (local):** `cargo fmt --check` passed; `cargo clippy --all-targets -- -D warnings` passed; `cargo test -p rc-core` passed (47 tests); shell tests passed (8, interactive GTK harness run with a display); Linux release build passed; privacy probe passed 18/18 checks. Windows build/tests are expected to be green in CI (see CI for authoritative cross-platform results).
 
 ### Unsupported, by design or by absence
 

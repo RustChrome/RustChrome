@@ -357,6 +357,15 @@ mod tests {
     }
 
     #[test]
+    fn known_engine_is_accepted_and_survives_serialisation() {
+        let mut p = Prefs::default();
+        assert!(p.set_json("engine", &serde_json::json!("gronnfalk")));
+        assert_eq!(p.engine, "gronnfalk");
+        let back: Prefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.engine, "gronnfalk");
+    }
+
+    #[test]
     fn sanitize_blocks_traversal_and_reserved_names() {
         assert_eq!(sanitize_filename("../../evil.exe"), "_.._evil.exe");
         assert_eq!(sanitize_filename("a/b\\c.zip"), "a_b_c.zip");
