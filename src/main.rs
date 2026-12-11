@@ -2635,6 +2635,10 @@ mod shell_tests {
     /// clicks the theme and new-tab buttons.
     #[test]
     fn clicking_buttons_changes_state_when_a_display_exists() {
+        if std::env::var("CI").is_ok() {
+            eprintln!("CI: skipping interactive GTK harness (can hang on headless runners)");
+            return;
+        }
         if gtk::init().is_err() {
             eprintln!("no display server; skipping the interactive harness");
             return;
