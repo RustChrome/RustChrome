@@ -1,5 +1,6 @@
 // RustChrome v0.2 — Chrome-look browser shell in Rust (GTK3 + WebKitGTK).
-// Tabs, Google omnibox, bookmarks bar, find-in-page, zoom, downloads.
+// Tabs, omnibox with a selectable search engine, bookmarks bar, find-in-page,
+// zoom, downloads.
 
 use gtk::gdk::prelude::*;
 use gtk::prelude::*;
@@ -80,13 +81,35 @@ button:hover{box-shadow:0 1px 1px rgba(0,0,0,.1);border-color:#dadce0;color:#202
 .foot{position:fixed;bottom:20px;font-size:12px;color:#70757a}
 a{color:#1a73e8;text-decoration:none}
 </style></head><body>
-<div class="logo"><span style="color:#4285f4">G</span><span style="color:#ea4335">o</span><span style="color:#fbbc05">o</span><span style="color:#4285f4">g</span><span style="color:#34a853">l</span><span style="color:#ea4335">e</span></div>
-<form action="https://www.google.com/search" method="get">
-<input name="q" autofocus placeholder="Search Google or type a URL" autocomplete="off">
+<div class="logo">%LOGO%</div>
+<form id="f">
+<input id="q" autofocus placeholder="%PLACEHOLDER%" autocomplete="off">
 </form>
-<div class="btns"><button onclick="document.querySelector('form').requestSubmit()">Google Search</button>
-<button onclick="location.href='https://www.google.com/doodles'">I'm Feeling Lucky</button></div>
-<div class="foot">RustChrome v0.2 &middot; <a href="https://github.com">github</a></div>
+<div class="btns"><button id="sb">%SEARCH_LABEL%</button>%LUCKY%</div>
+<div class="foot">RustChrome v0.2 &middot; <a href="https://github.com/RustChrome/RustChrome">github</a></div>
+<script>
+// The search form follows the selected engine's template instead of being
+// hardcoded to Google, so every preset (GronnFalk included) submits correctly.
+const TEMPLATE = %TEMPLATE%;
+const ROOT = %ROOT%;
+const q = document.getElementById('q');
+function go(to){ location.href = to; }
+function submitSearch(){
+  const v = q.value.trim();
+  if (!v) return;
+  go(TEMPLATE.replace('{q}', encodeURIComponent(v)));
+}
+document.getElementById('f').addEventListener('submit', (e) => {
+  e.preventDefault();
+  submitSearch();
+});
+document.getElementById('sb').addEventListener('click', submitSearch);
+const lucky = document.getElementById('lucky');
+if (lucky) lucky.addEventListener('click', () => {
+  const v = q.value.trim();
+  go(v ? ROOT + '/search?q=' + encodeURIComponent(v) : ROOT);
+});
+</script>
 </body></html>"#;
 
 const FORCE_DARK_CSS: &str = r#"
@@ -218,7 +241,31 @@ fn data_dir() -> PathBuf {
     dir
 }
 
-fn normalize(input: &str) -> String {
+/// Template for the active search engine, honouring user-defined engines.
+fn search_template() -> String {
+    let p = rc_core::store::Prefs::load();
+    p.template_for(&p.engine)
+}
+
+/// Human-readable name for an engine id, as shown in the menu and new tab.
+fn engine_label(id: &str) -> String {
+    rc_core::SEARCH_ENGINES
+        .iter()
+        .find(|e| e.0 == id)
+        .map(|e| e.1.to_string())
+        .unwrap_or_else(|| "Search".to_string())
+}
+
+fn search_placeholder() -> String {
+    format!(
+        "Search {} or type a URL",
+        engine_label(&rc_core::store::Prefs::load().engine)
+    )
+}
+
+/// Omnibox rules, parameterised by the search template so the pure behaviour
+/// can be tested without touching `prefs.json`.
+fn normalize_with(input: &str, template: &str) -> String {
     let t = input.trim();
     if t.is_empty() {
         return NEW_TAB_PAGE.into();
@@ -238,15 +285,19 @@ fn normalize(input: &str) -> String {
     if looks_like_host {
         format!("https://{}", t)
     } else {
-        let q = t
-            .replace('%', "%25")
-            .replace(' ', "+")
-            .replace('&', "%26")
-            .replace('?', "%3F")
-            .replace('#', "%23")
-            .replace('=', "%3D");
-        format!("https://www.google.com/search?q={}", q)
+        template.replace("{q}", &rc_core::encode_query(t))
     }
+}
+
+fn normalize(input: &str) -> String {
+    normalize_with(input, &search_template())
+}
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 /// New-tab page in the right palette without needing a page-wide CSS filter.
@@ -254,25 +305,70 @@ fn normalize(input: &str) -> String {
 /// upgrade); every other theme substitutes its palette colours into the same
 /// structure, which is exactly how the evaluator consumed the template before.
 fn ntp_html(palette: &rc_core::themes::Palette) -> String {
+    let prefs = rc_core::store::Prefs::load();
+    ntp_html_for(palette, &prefs.engine, &prefs.template_for(&prefs.engine))
+}
+
+/// Same page, with the engine passed in, so the engine-dependent markup can be
+/// asserted without writing a `prefs.json`.
+fn ntp_html_for(palette: &rc_core::themes::Palette, engine: &str, template: &str) -> String {
+    let label = engine_label(engine);
+    let google = engine == "google";
+    let logo = if google {
+        r#"<span style="color:#4285f4">G</span><span style="color:#ea4335">o</span><span style="color:#fbbc05">o</span><span style="color:#4285f4">g</span><span style="color:#34a853">l</span><span style="color:#ea4335">e</span>"#
+            .to_string()
+    } else {
+        format!("&#8203;{}", html_escape(&label))
+    };
+    let search_label = if google {
+        "Google Search".to_string()
+    } else {
+        format!("{} Search", html_escape(&label))
+    };
+    let lucky = if google {
+        r#"<button id="lucky">I'm Feeling Lucky</button>"#.to_string()
+    } else {
+        String::new()
+    };
+    // "https://host/path?q={q}" -> "https://host"; only used by the doodles
+    // shortcut, which is Google-only.
+    let root = template.split('/').take(3).collect::<Vec<_>>().join("/");
+
     let base = NEW_TAB_HTML.to_string();
     let c = palette.new_tab_colors();
-    if palette.bg == "#ffffff" && c.0 == "#ffffff" {
+    let base = if palette.bg == "#ffffff" && c.0 == "#ffffff" {
         // The light theme keeps the shipped template verbatim.
-        return base;
-    }
-    base.replace("background:#fff", &format!("background:{}", palette.bg))
-        .replace("color:#202124", &format!("color:{}", palette.fg))
+        base
+    } else {
+        base.replace("background:#fff", &format!("background:{}", palette.bg))
+            .replace("color:#202124", &format!("color:{}", palette.fg))
+            .replace(
+                "border:1px solid #dfe1e5",
+                &format!("border:1px solid {}", c.3),
+            )
+            .replace("background:#f8f9fa", &format!("background:{}", c.4))
+            .replace(
+                "border:1px solid #f8f9fa",
+                &format!("border:1px solid {}", c.4),
+            )
+            .replace("color:#3c4043", &format!("color:{}", c.5))
+            .replace("color:#70757a", &format!("color:{}", c.6))
+    };
+
+    base.replace("%LOGO%", &logo)
         .replace(
-            "border:1px solid #dfe1e5",
-            &format!("border:1px solid {}", c.3),
+            "%PLACEHOLDER%",
+            &html_escape(&format!("Search {label} or type a URL")),
         )
-        .replace("background:#f8f9fa", &format!("background:{}", c.4))
-        .replace(
-            "border:1px solid #f8f9fa",
-            &format!("border:1px solid {}", c.4),
-        )
-        .replace("color:#3c4043", &format!("color:{}", c.5))
-        .replace("color:#70757a", &format!("color:{}", c.6))
+        .replace("%SEARCH_LABEL%", &search_label)
+        .replace("%LUCKY%", &lucky)
+        .replace("%TEMPLATE%", &json_string(template))
+        .replace("%ROOT%", &json_string(&root))
+}
+
+/// JSON-encode a string for embedding in an inline script.
+fn json_string(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string())
 }
 
 /// The full stylesheet for the currently-selected theme: `@define-color`
@@ -360,6 +456,17 @@ fn save_theme(id: &str) {
     let mut p = rc_core::store::Prefs::load();
     if p.set_json("theme", &serde_json::json!(id)) {
         let _ = p.save();
+    }
+}
+
+/// Persist the search-engine choice. Unknown ids are rejected by the store.
+fn save_engine(id: &str) -> bool {
+    let mut p = rc_core::store::Prefs::load();
+    if p.set_json("engine", &serde_json::json!(id)) {
+        let _ = p.save();
+        true
+    } else {
+        false
     }
 }
 
@@ -576,7 +683,7 @@ impl App {
 
         let entry = Entry::new();
         entry.set_widget_name("urlem");
-        entry.set_placeholder_text(Some("Search Google or type a URL"));
+        entry.set_placeholder_text(Some(&search_placeholder()));
         entry.set_hexpand(true);
         entry.set_primary_icon_name(Some("system-search-symbolic"));
 
@@ -1345,6 +1452,20 @@ impl App {
             tab.view.load_uri(&url);
         }
         tab.view.grab_focus();
+    }
+
+    /// Switch the search engine, persist it, and redraw an open new-tab page so
+    /// the form immediately searches where the menu says it will.
+    fn set_engine(&self, id: &str) {
+        if !save_engine(id) {
+            return;
+        }
+        self.entry.set_placeholder_text(Some(&search_placeholder()));
+        if let Some(t) = self.current_tab() {
+            if t.uri.borrow().is_empty() && self.entry.text().is_empty() {
+                self.navigate(&t, NEW_TAB_PAGE);
+            }
+        }
     }
 
     fn extensions_html(&self) -> String {
@@ -2374,6 +2495,24 @@ impl App {
                 a.apply_theme(&id, false);
             });
         }
+        let mi_engine = add("Search engine");
+        {
+            // Same pattern as the theme submenu: every preset, current one
+            // checked, selection persisted through `Prefs`.
+            let sub = gtk::Menu::new();
+            let a = self.rc();
+            let current = rc_core::store::Prefs::load().engine;
+            for e in rc_core::SEARCH_ENGINES {
+                let item = gtk::CheckMenuItem::with_label(e.1);
+                item.set_active(e.0 == current);
+                let id = e.0;
+                let a = a.clone();
+                item.connect_activate(move |_| a.set_engine(id));
+                sub.append(&item);
+            }
+            sub.show_all();
+            mi_engine.set_submenu(Some(&sub));
+        }
         let mi_theme = add("Themes");
         {
             // A submenu of every registered theme, with the current one marked.
@@ -2420,6 +2559,7 @@ impl App {
         menu.append(&mi_fp);
         menu.append(&mi_strict);
         menu.append(&mi_force);
+        menu.append(&mi_engine);
         menu.append(&mi_theme);
         menu.append(&gtk::SeparatorMenuItem::new());
         menu.append(&mi_quit);
@@ -2629,6 +2769,65 @@ mod shell_tests {
         );
 
         set_pref("autoclear", before.autoclear);
+    }
+
+    /// The omnibox must follow the selected engine instead of always using
+    /// Google; this is the Linux half of the GronnFalk preset.
+    #[test]
+    fn omnibox_searches_through_the_selected_engine() {
+        let gronnfalk = "https://liamprosser77.github.io/gronnfalk/results.html?q={q}";
+        assert_eq!(
+            normalize_with("rust browser", gronnfalk),
+            "https://liamprosser77.github.io/gronnfalk/results.html?q=rust%20browser"
+        );
+
+        // Navigation rules stay the same regardless of the engine.
+        assert_eq!(normalize_with("", gronnfalk), NEW_TAB_PAGE);
+        assert_eq!(
+            normalize_with("example.com", gronnfalk),
+            "https://example.com"
+        );
+        assert_eq!(
+            normalize_with("https://example.com/a b", gronnfalk),
+            "https://example.com/a b"
+        );
+
+        let startpage = "https://www.startpage.com/sp/search?query={q}";
+        assert_eq!(
+            normalize_with("a&b", startpage),
+            "https://www.startpage.com/sp/search?query=a%26b"
+        );
+    }
+
+    /// The new-tab page must submit to (and be branded for) the active engine,
+    /// not always Google, and every placeholder must be substituted.
+    #[test]
+    fn new_tab_page_reflects_the_selected_engine() {
+        let palette = &rc_core::themes::resolve("light").palette;
+
+        let google = ntp_html_for(palette, "google", rc_core::search_template("google"));
+        assert!(google.contains("I'm Feeling Lucky"));
+        assert!(google.contains(r#""https://www.google.com/search?q={q}""#));
+        assert!(!google.contains("%LOGO%"));
+
+        let falk = ntp_html_for(palette, "gronnfalk", rc_core::search_template("gronnfalk"));
+        assert!(falk.contains("GronnFalk Search"), "missing engine label");
+        assert!(
+            falk.contains("https://liamprosser77.github.io/gronnfalk/results.html?q={q}"),
+            "missing engine template"
+        );
+        // The doodles shortcut is Google-only.
+        assert!(!falk.contains("I'm Feeling Lucky"));
+        for leftover in [
+            "%LOGO%",
+            "%PLACEHOLDER%",
+            "%SEARCH_LABEL%",
+            "%LUCKY%",
+            "%TEMPLATE%",
+            "%ROOT%",
+        ] {
+            assert!(!falk.contains(leftover), "unsubstituted {leftover}");
+        }
     }
 
     /// The interactive harness: builds the real `App` under a display server,

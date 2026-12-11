@@ -7,8 +7,9 @@ This page is the short version for 0.2.0 Beta.
 
 1. **Linux ignores per-site permission rules.** They are stored and enforced on
    Windows only; the GTK shell denies every permission request.
-2. **Linux has no settings UI** for session mode, search engines or site rules. The
-   preferences exist and are read; there is no control to change them.
+2. **Linux has no settings UI** for session mode or site rules. Search engines are
+   selectable from the main menu now; session mode and site rules are read but
+   have no control.
 3. **Linux has no download manager** — a completion dialog only: no list, no cancel,
    no progress, no resume.
 4. **Recently-closed depth differs**: 20 in the shared core, 10 in the GTK shell.
