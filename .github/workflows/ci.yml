@@ -13,13 +13,14 @@ on:
         "fix/audit",
         "release/0.2.1",
         "release/0.2.2",
+        "development",
       ]
   pull_request:
   workflow_dispatch:
 
 env:
   # Single source of truth for artifact names; keep in step with Cargo.toml.
-  VERSION: "0.2.3"
+  VERSION: "0.2.4"
 
 jobs:
   linux:
