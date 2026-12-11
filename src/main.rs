@@ -1219,6 +1219,12 @@ impl App {
                 if msg.contains("cancelled") || uri.starts_with("about:") {
                     return false;
                 }
+                // WebKit uses "Frame load interrupted" when a download takes over
+                // or a navigation is superseded; showing an error page here hides
+                // the download/result and confuses users (issue #12).
+                if msg.contains("Frame load interrupted") {
+                    return false;
+                }
                 let html = format!(
                     "<!doctype html><html><head><meta charset='utf-8'><style>\
                      body{{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;\

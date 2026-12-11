@@ -28,6 +28,11 @@ pub const SEARCH_ENGINES: &[(&str, &str, &str)] = &[
         "Startpage",
         "https://www.startpage.com/sp/search?query={q}",
     ),
+    (
+        "gronnfalk",
+        "GronnFalk",
+        "https://liamprosser77.github.io/gronnfalk/results.html?q={q}",
+    ),
 ];
 
 pub fn search_template(id: &str) -> &'static str {
@@ -209,6 +214,15 @@ mod tests {
         assert_eq!(
             normalize("example.com:8443/x", "ddg"),
             "https://example.com:8443/x"
+        );
+    }
+
+    #[test]
+    fn gronnfalk_search_url() {
+        let out = search_url("gronnfalk", "rust browser");
+        assert_eq!(
+            out,
+            "https://liamprosser77.github.io/gronnfalk/results.html?q=rust%20browser"
         );
     }
 

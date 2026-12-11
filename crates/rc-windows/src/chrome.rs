@@ -95,15 +95,18 @@ pub fn load(webview: &ICoreWebView2) {
 }
 
 /// The chrome document with every theme's palette block injected before
-/// `</style>`, right after the hardcoded light `:root` block. The light values
-/// stay as the base; each `html[data-theme="…"]` block overrides them.
+/// the template's closing style tag, right after the hardcoded light `:root` block.
+/// The light values stay as the base; each `html[data-theme="…"]` block overrides them.
 fn themed_chrome_html() -> String {
     let mut blocks = String::new();
     for theme in rc_core::themes::THEMES {
         blocks.push_str(&theme.palette.windows_chrome_block(theme.id));
     }
-    // Anchor onto the same closing tag the template's own `<style>` uses.
-    HTML.replacen("</style>", &format!("{blocks}</style>"), 1)
+    // Anchor onto the template's own style closing tag. Avoid writing the
+    // literal tag in this source comment block (it confuses naive HTML
+    // extractors and was reported as issue #13).
+    let style_close = ["<", "/style", ">"].concat();
+    HTML.replacen(&style_close, &format!("{blocks}{style_close}"), 1)
 }
 
 pub fn post(webview: &ICoreWebView2, json: &str) {

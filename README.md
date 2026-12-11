@@ -11,9 +11,9 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
-  <img src="https://img.shields.io/badge/platform-linux%20x86__64-lightgrey" alt="Linux">
+  <img src="https://img.shields.io/badge/platform-linux%20x86__64%20%7C%20windows%20x64-lightgrey" alt="Platforms">
   <img src="https://img.shields.io/badge/built%20with-Rust-orange" alt="Rust">
-  <img src="https://img.shields.io/badge/binary-775%20KB-success" alt="775 KB">
+  <img src="https://img.shields.io/badge/binary-small-success" alt="Small binary">
 </p>
 
 <p align="center">
@@ -28,11 +28,12 @@ Chrome's interface, without Chrome's appetite for your data.
 
 RustChrome gives you the browser you already know how to use — tabs, omnibox, bookmarks,
 a familiar toolbar — and pairs it with a privacy posture you usually have to install
-a dozen extensions to approach. It's a single ~1 MB binary on top of your system's
-WebKitGTK engine, starts in about half a second, and idles at **0% CPU**.
+a dozen extensions to approach. It's a single small binary on top of your system's
+web engine (WebKitGTK on Linux, Microsoft Edge WebView2 on Windows), starts quickly,
+and stays light when idle.
 
 It is not another Blink fork. It's a lean, honest shell that treats your machine as
-yours: pages render with WebKit, everything else is written here in Rust.
+yours: pages render with the platform engine, everything else is written here in Rust.
 
 ---
 
@@ -46,6 +47,7 @@ yours: pages render with WebKit, everything else is written here in Rust.
 | **Instant zoom** | Ctrl +/−/0 scales the page *and* the interface, remembers it per tab, and restores it next launch. |
 | **Find in page** | Ctrl+F, live highlighting, Esc to dismiss. |
 | **Themes** | Light, Dark, Graphite, Sepia, Midnight and Nord — a shared palette on both engines, remembered between sessions. |
+| **Search choices** | Built-in engines (DuckDuckGo, Google, Bing, Brave, Startpage, GronnFalk) plus custom engines. |
 | **Downloads** | Straight to `~/Downloads`, no dialog maze. |
 | **Userscripts** | Drop a `.js` in `~/.local/share/rustchrome/extensions` or install from a URL. |
 

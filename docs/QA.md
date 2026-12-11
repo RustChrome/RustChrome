@@ -106,6 +106,13 @@ Reported honestly. Nothing here is a roadmap promise.
 8. **Bookmarks are flat.** No folders in the UI, no drag and drop, no "save as"
    for export.
 
+### Fixes prepared for 0.2.4 (local, not published)
+
+- **#11 (enhancement):** Added GronnFalk as a built-in search engine preset in `rc-core` (shared by Windows shell).
+- **#12 (bug, Linux):** Ignore WebKit "Frame load interrupted" load failures to avoid false error pages when navigation is superseded/downloaded.
+- **#13 (bug, Windows):** Removed literal `</style>` text from `chrome.html` comment and made theme injection use a concatenated closing tag to avoid layout breakage/parsing issues.
+- **Verification (local):** `cargo fmt --check` passed; `cargo test -p rc-core` passed (46 tests). Workspace/Linux/Windows release builds were started locally during this session (see CI for authoritative cross-platform results).
+
 ### Unsupported, by design or by absence
 
 * No GPU/hardware acceleration verification — untested, may be used or not

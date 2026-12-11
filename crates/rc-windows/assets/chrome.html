@@ -33,8 +33,9 @@
     --shadow: rgba(32, 33, 36, .28);
   }
   /* Theme palettes are injected by the shell at startup as
-     `html[data-theme="…"]` blocks immediately before `</style>`, driven by the
-     theme id in `prefs`. Do not add a hardcoded `html.dark` block here. */
+     `html[data-theme="…"]` blocks immediately before the closing style tag,
+     driven by the theme id in `prefs`. Do not add a hardcoded `html.dark`
+     block here. */
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0; overflow: hidden;
