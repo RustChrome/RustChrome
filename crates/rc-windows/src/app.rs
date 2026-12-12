@@ -2064,6 +2064,35 @@ impl App {
             ));
         }
 
+        let content = RECT {
+            left: 0,
+            top: chrome_px,
+            right: w,
+            bottom: h,
+        };
+        for t in &self.tabs {
+            if let Some(c) = &t.controller {
+                webview::set_rasterization(c, scale);
+                // SAFETY: same apartment and thread as the controller above.
+                let hr = unsafe { c.SetBounds(content) };
+                if hr.is_err() {
+                    BOUNDS_FAILURES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                if self.smoke {
+                    self.trace(&format!(
+                        "tab {} bounds {{0,{},,{}}} hr={:?}",
+                        t.id,
+                        chrome_px,
+                        h,
+                        hr.map(|_| 0i32)
+                    ));
+                }
+            }
+        }
+
+        // Lay the chrome out last so it stays above content webviews. The chrome
+        // webview also grows to cover open panels (menus/settings) so they are not
+        // hidden behind the page webview. See #15.
         if let Some(ch) = &self.chrome {
             let rect = RECT {
                 left: 0,
@@ -2098,31 +2127,6 @@ impl App {
                     hr.map(|_| 0i32),
                     title
                 ));
-            }
-        }
-        let content = RECT {
-            left: 0,
-            top: chrome_px,
-            right: w,
-            bottom: h,
-        };
-        for t in &self.tabs {
-            if let Some(c) = &t.controller {
-                webview::set_rasterization(c, scale);
-                // SAFETY: same apartment and thread as the controller above.
-                let hr = unsafe { c.SetBounds(content) };
-                if hr.is_err() {
-                    BOUNDS_FAILURES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                }
-                if self.smoke {
-                    self.trace(&format!(
-                        "tab {} bounds {{0,{},,{}}} hr={:?}",
-                        t.id,
-                        chrome_px,
-                        h,
-                        hr.map(|_| 0i32)
-                    ));
-                }
             }
         }
     }

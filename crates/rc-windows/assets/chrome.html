@@ -659,7 +659,18 @@
   function reportHeight() {
     const el = $("chrome");
     if (!el) return;
-    const h = Math.ceil(el.getBoundingClientRect().height);
+    let h = Math.ceil(el.getBoundingClientRect().height);
+    // Panels are position:fixed siblings of #chrome; when one is open the
+    // chrome webview must grow to cover the whole window so the panel (and the
+    // scrim that catches outside clicks) is not hidden behind the content
+    // webview, which sits directly below the chrome. Rust clamps to the client
+    // height. See #15.
+    let panelOpen = false;
+    for (const id of ["menu", "panel-settings", "panel-downloads", "panel-closed", "tabsearch"]) {
+      const p = $(id);
+      if (p && !p.classList.contains("hidden")) { panelOpen = true; break; }
+    }
+    if (panelOpen) h = 100000;
     if (h > 0 && Math.abs(h - lastHeight) >= 1) { lastHeight = h; post({ cmd: "height", height: h }); }
   }
   if (window.ResizeObserver) new ResizeObserver(reportHeight).observe($("chrome"));
@@ -668,11 +679,13 @@
     for (const id of ["menu", "panel-settings", "panel-downloads", "panel-closed", "tabsearch"]) $(id).classList.add("hidden");
     $("scrim").classList.remove("show");
     menuOpen = false;
+    reportHeight();
   }
   function openPanel(id) {
     closePanels();
     $(id).classList.remove("hidden");
     $("scrim").classList.add("show");
+    reportHeight();
   }
   $("scrim").addEventListener("click", closePanels);
   $("menu-btn").addEventListener("click", (e) => {
