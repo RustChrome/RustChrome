@@ -1010,6 +1010,13 @@ impl App {
             s.set_enable_dns_prefetching(false);
             s.set_enable_hyperlink_auditing(false);
             s.set_enable_media_stream(false);
+            // Media playback (YouTube etc.): keep playback/MSE/EME/capabilities on.
+            // Media stream (getUserMedia) stays off as a privacy default.
+            s.set_enable_media(true);
+            s.set_enable_mediasource(true);
+            s.set_enable_encrypted_media(true);
+            s.set_enable_media_capabilities(true);
+            s.set_media_playback_requires_user_gesture(false);
             if self.antifp.get() && self.strict.get() {
                 // Strict mode is the only mode that takes WebGL and WebRTC away
                 // from the engine; standard mode coerces them from script so
