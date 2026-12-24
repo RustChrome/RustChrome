@@ -20,10 +20,11 @@ cargo build --release
 ./target/release/rustchrome
 ```
 
-**Windows** (Win32 + WebView2): needs the MSVC target and the WebView2 Runtime.
+**Windows** (Win32 + WebView2): needs the MSVC target matching your CPU and the
+WebView2 Runtime (a shared Windows component, not the Edge browser).
 
 ```powershell
-rustup target add x86_64-pc-windows-msvc
+rustup target add x86_64-pc-windows-msvc          # or aarch64-pc-windows-msvc on ARM64
 cargo build --release -p rustchrome-win
 .\target\release\rustchrome.exe
 ```

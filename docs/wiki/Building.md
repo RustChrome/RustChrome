@@ -11,7 +11,7 @@ cargo build --release
 ## Windows (Win32 / WebView2)
 
 ```powershell
-rustup target add x86_64-pc-windows-msvc
+rustup target add x86_64-pc-windows-msvc     # or aarch64-pc-windows-msvc on ARM64
 cargo build --release -p rustchrome-win
 .\target\release\rustchrome.exe
 ```
@@ -40,4 +40,4 @@ cargo build --release
 cargo audit
 ```
 
-CI runs these on ubuntu-22.04 and windows-2022. See [Contributing](Contributing).
+CI runs these on ubuntu-22.04, windows-2022 and windows-11-arm. See [Contributing](Contributing).

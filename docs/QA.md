@@ -22,13 +22,13 @@ reported and the code is fixed.
 |---|---|---|
 | Clean compilation | `cargo build --release` with no warnings (`-D warnings` via clippy) | both |
 | Formatting | `cargo fmt --all -- --check` | both |
-| Unit tests | `cargo test` — core logic only | both |
+| Unit tests | `cargo test` — `rc-core` plus interactive GTK shell tests under xvfb on Linux | both |
 | Dependency advisories | `cargo audit` against the RustSec database | both |
 | Startup | the browser logs `startup_ms` itself, first finished load | both |
 | Memory | summed RSS/working set of the whole process tree | both |
 | Idle CPU | two samples five seconds apart, no interaction | both |
 | Navigation, multi-tab, shutdown | smoke test: launch, create tab, navigate, verify status 0, exit 0 | both |
-| Real websites | `RUSTCHROME_COMPAT` loads example.com, Wikipedia, Hacker News and rust-lang.org, records status and title — 4/4 loaded, correct titles | Windows only |
+| Real websites | `RUSTCHROME_COMPAT` loads example.com, Wikipedia, Hacker News and rust-lang.org, records status and title — 4/4 loaded, correct titles | both |
 | Anti-fingerprinting | privacy probe, two fresh sessions, 18 invariants | both |
 | Session cleanup | probe asserts storage is empty in a fresh session | both |
 
@@ -63,14 +63,13 @@ Read those honestly:
 
 ## What is not covered
 
-* **No GUI interaction.** Nothing clicks a button, opens a menu or types into the
-  omnibox. The handlers are exercised through their code paths, not through the
-  user interface. A broken menu item would not be caught.
-* **No GTK shell tests.** `src/main.rs` has zero unit tests — the browser logic
-  that lives there (tab bookmarks, zoom bookmarks, dialogs) is only covered by
-  compilation.
-* **Website compatibility runs on Windows only.** The Linux job has no
-  equivalent mode yet.
+* **Limited GUI interaction.** The interactive GTK harness clicks the theme /
+  `+` / ⋯ buttons and asserts state changes, but menu items, omnibox actions,
+  find-in-page and bookmarks are not driven through the UI.
+* **GTK shell tests are partial.** `src/main.rs` has a handful of tests (widget
+  stylesheet parse, interactive harness, bookmark HTML escaping); most shell
+  logic is still only covered by compilation.
+* **No macOS or Android runners.** Only Linux and Windows are tested.
 * **No accessibility testing.** Linux CI logs an AT-SPI warning because no
   accessibility bus exists on the runner; that is the extent of what is known
   about a11y.
@@ -86,13 +85,12 @@ Reported honestly. Nothing here is a roadmap promise.
 
 ### Bugs
 
-1. **Linux ignores per-site permission rules.** The rules are stored and the
-   Windows shell enforces them; the GTK shell still denies every permission
-   request unconditionally.
-2. **Linux has no settings UI for session mode or site rules.** Search engines are
+1. **Linux has no settings UI for session mode or site rules.** Search engines are
    selectable from the main menu (persisted in `prefs.json`); the session-mode and
    site-rule preferences are read but have no control, so in practice Linux is
-   always a Private Session.
+   always a Private Session. Per-site permission rules *are* enforced by
+   `connect_permission_request` via `rc_core::features::site_decision`
+   (deny-by-default).
 3. **Recently-closed depth differs.** 20 entries in the shared core, 10 in the
    GTK shell's own list.
 4. **Linux downloads have no manager.** A completion dialog only: no list, no
@@ -109,8 +107,8 @@ Reported honestly. Nothing here is a roadmap promise.
 
 ### 0.2.5 runs
 
-CI: https://github.com/RustChrome/RustChrome/actions/runs/50513594212 (Linux + Windows, pass)
-QA: https://github.com/RustChrome/RustChrome/actions/runs/50513594214 (Linux + Windows, pass)
+CI: https://github.com/RustChrome/RustChrome/actions/runs/50514307828 (Linux + Windows x64, pass)
+QA: https://github.com/RustChrome/RustChrome/actions/runs/50514307866 (Linux + Windows x64, pass)
 
 ### Fixes in 0.2.5 (development)
 

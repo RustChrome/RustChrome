@@ -194,3 +194,80 @@ jobs:
           name: cargo-lock
           path: Cargo.lock
           if-no-files-found: warn
+
+  windows-arm64:
+    name: Windows ARM64 (Win32 / WebView2)
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Versions
+        run: |
+          rustc -V
+          cargo -V
+          Write-Host "Processor architecture: $env:PROCESSOR_ARCHITECTURE"
+
+      - name: Unit tests (shared core + Windows helpers)
+        run: |
+          cargo test -p rc-core
+          if ($LastExitCode -ne 0) { exit $LastExitCode }
+          cargo test -p rustchrome-win
+          if ($LastExitCode -ne 0) { exit $LastExitCode }
+
+      - name: Clippy (informational)
+        continue-on-error: true
+        run: cargo clippy -p rc-core -p rustchrome-win --all-targets
+
+      - name: Release build
+        run: cargo build --release -p rustchrome-win
+
+      - name: Smoke test (launch, render, shut down)
+        shell: powershell
+        run: |
+          $env:RUSTCHROME_SMOKE_OUT = "$PWD\smoke.txt"
+          Remove-Item smoke.txt -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath ".\target\release\rustchrome.exe" -ArgumentList "--smoke-test" -PassThru -Wait
+          Write-Output "exit code: $($p.ExitCode)"
+          if (Test-Path smoke.txt) { Write-Output "smoke.txt: $(Get-Content smoke.txt -Raw)" } else { Write-Output "no smoke output" }
+          if ($p.ExitCode -ne 0) { Write-Host "::error::browser exited with $($p.ExitCode)"; exit 1 }
+          if (-not (Test-Path smoke.txt)) { Write-Host "::error::no smoke result file"; exit 1 }
+          if (-not (Select-String -Path smoke.txt -Pattern '^OK')) { Write-Host "::error::navigation did not complete"; exit 1 }
+
+      - name: Privacy probe (two fresh sessions)
+        shell: powershell
+        run: |
+          foreach ($i in 1..2) {
+            $out = Join-Path $PWD "probe$i.json"
+            $p = Start-Process -FilePath ".\target\release\rustchrome.exe" -ArgumentList "--privacy-probe", $out -PassThru -Wait
+            Write-Output "probe $i exit $($p.ExitCode)"
+          }
+          Get-ChildItem probe*.json | Select-Object Name, Length
+
+      - name: Check privacy invariants
+        run: python scripts/privacy_check.py probe1.json probe2.json
+
+      - name: Package portable zip (ARM64)
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target\release\rustchrome.exe dist\
+          Copy-Item docs\WINDOWS.md dist\README-WINDOWS.md -ErrorAction SilentlyContinue
+          $zip = "rustchrome-$($env:VERSION)-aarch64-windows.zip"
+          Compress-Archive -Path dist\* -DestinationPath $zip -Force
+          $sum = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          [System.IO.File]::WriteAllText("$PWD\$zip.sha256", "$sum  $zip`n")
+          Get-Item $zip | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rustchrome-windows-arm64
+          path: |
+            rustchrome-*-aarch64-windows.zip
+            rustchrome-*-aarch64-windows.zip.sha256
+            smoke.txt
+            smoke.txt.log
+          if-no-files-found: warn

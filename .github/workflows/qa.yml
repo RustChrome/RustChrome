@@ -136,3 +136,56 @@ jobs:
             fmt.patch
             fmt-check.txt
           if-no-files-found: warn
+
+  windows-arm64-qa:
+    name: Windows ARM64 quality
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+
+      - name: clippy
+        run: cargo clippy -p rc-core -p rustchrome-win --all-targets -- -D warnings
+
+      - name: cargo test
+        run: |
+          cargo test -p rc-core --all-targets
+          if ($LastExitCode -ne 0) { exit $LastExitCode }
+          cargo test -p rustchrome-win --all-targets
+          if ($LastExitCode -ne 0) { exit $LastExitCode }
+
+      - name: Release build
+        run: cargo build --release -p rustchrome-win
+
+      - name: Dependency advisories
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
+
+      - name: Measure startup, memory and idle CPU
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts/measure.ps1 `
+            -Exe ".\target\release\rustchrome.exe" -Out "measure-windows-arm64.txt"
+
+      - name: Website compatibility
+        shell: powershell
+        run: |
+          $env:RUSTCHROME_COMPAT = "$PWD\compat-windows-arm64.json"
+          $p = Start-Process -FilePath ".\target\release\rustchrome.exe" -PassThru -Wait
+          Write-Output "compat exit $($p.ExitCode)"
+          if (Test-Path compat-windows-arm64.json) { Get-Content compat-windows-arm64.json } else { Write-Output "no compat output" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-windows-arm64
+          path: |
+            measure-windows-arm64.txt
+            compat-windows-arm64.json
+          if-no-files-found: warn

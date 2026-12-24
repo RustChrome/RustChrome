@@ -23,7 +23,7 @@ WebKitGTK 4.1 (`gtk3`, `webkit2gtk-4.1`). The script verifies the published
 Manual: download `rustchrome-0.2.5-x86_64-linux.tar.gz` and its `.sha256`, run
 `sha256sum -c`, extract, then `./rustchrome`.
 
-## Windows (x64)
+## Windows (x64 and ARM64)
 
 In PowerShell:
 
@@ -31,11 +31,20 @@ In PowerShell:
 irm https://raw.githubusercontent.com/RustChrome/RustChrome/development/scripts/setup-windows.ps1 | iex
 ```
 
+To also install the WebView2 Runtime automatically if it is missing:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1 -InstallWebView2
+```
+
 Or, from a checkout: `powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1`.
-The portable zip is verified with SHA-256 and extracted to
-`%LOCALAPPDATA%\RustChrome`; a Start Menu shortcut is created with a stable working
-directory. Remove both with [`scripts/uninstall-windows.ps1`](scripts/uninstall-windows.ps1). The Microsoft Edge
-WebView2 Runtime is required (built into Windows 11 and current Windows 10).
+The script picks `x86_64` or `aarch64` for your CPU, verifies the portable zip
+with SHA-256 and extracts it to `%LOCALAPPDATA%\RustChrome`; a Start Menu shortcut
+is created with a stable working directory. Remove both with
+[`scripts/uninstall-windows.ps1`](scripts/uninstall-windows.ps1). The Microsoft Edge
+WebView2 Runtime is required (built into Windows 11 and current Windows 10); it
+is a shared Windows component, not the Edge browser, and Edge does not need to be
+installed.
 
 ## From source
 

@@ -48,8 +48,9 @@
     <h2>Set up in one command</h2>
     <p><strong>Linux (x86_64)</strong> — installs the verified 0.2.5 tarball and a desktop entry:</p>
     <pre>curl -fsSL https://raw.githubusercontent.com/RustChrome/RustChrome/development/scripts/setup-linux.sh | bash</pre>
-    <p><strong>Windows (x64)</strong> — in PowerShell, verifies and installs the portable zip:</p>
+    <p><strong>Windows (x64 / ARM64)</strong> — in PowerShell, verifies and installs the portable zip for your CPU:</p>
     <pre>irm https://raw.githubusercontent.com/RustChrome/RustChrome/development/scripts/setup-windows.ps1 | iex</pre>
+    <p>Add <code>-InstallWebView2</code> if the WebView2 Runtime is missing (a shared Windows component, not the Edge browser).</p>
     <p>Full guide: <a href="https://github.com/RustChrome/RustChrome/blob/development/docs/SETUP.md">docs/SETUP.md</a>.</p>
   </div>
 

@@ -1,21 +1,22 @@
 # Project Status
 
-Last verified: 2026-12-19 (HEAD `e77e29a`, branch `development`; working tree clean).
-Previous verified snapshot: 2026-11-27 on `main` at `d9f2923`.
+Last verified: 2026-12-25 (HEAD `3e41afa`, branch `development` / `main`; green CI/QA
+runs 50514307828 / 50514307866). Previous verified snapshot: 2026-12-19 (`3e41afa`).
 
 This file records the *verified* state of the repo on each steward session. It is
 updated when reality changes, not when opinions do.
 
 ## Version and layout
 
-* Current: **0.2.5** on `development`. Version bumped in the workspace, both
-  crates, `Cargo.lock` and CI artifact names. Includes the PR #17 bookmarks-page
-  security fix, new-user setup scripts and a landing page.
+* Current: **0.2.5** on `development` and `main` (same commit). Version bumped in
+  the workspace, both crates, `Cargo.lock` and CI artifact names. Includes the PR
+  #17 bookmarks-page security fix, new-user setup scripts and a landing page.
 * Workspace: root package is the Linux shell; members `crates/rc-core`,
   `crates/rc-windows`.
 * `src/main.rs` — Linux shell (GTK3 + WebKitGTK).
 * `crates/rc-windows/` — Windows shell (Win32 + WebView2).
-* `crates/rc-core/` — shared core, no GUI deps, 47 tests.
+* `crates/rc-core/` — shared core, no GUI deps, 55 tests (11 more shell tests in
+  `src/main.rs`).
 
 ## Privacy posture (as documented and observed)
 
@@ -26,18 +27,16 @@ The project correctly documents this is not anonymity and does not hide IPs.
 
 ## What is verified working
 
-* Both shells build and release (Linux tarball, Windows ZIP with static CRT).
+* Both shells build and release (Linux tarball, Windows ZIP with static CRT);
+  ARM64 Windows added to CI/QA in this session.
 * Privacy dashboard rendered only in `rc-core`.
 * `rc-core` typed, single-writer `prefs.json` store.
-* **45 rc-core tests pass** — including the new theme suite (palette integrity,
-  accent contrast, historic-colour preservation, Windows chrome variable
-  mapping).
-* CI runs fmt / clippy / test / audit / build on real Linux and Windows
-  runners; **all four jobs (CI Linux, CI Windows, QA Linux, QA Windows) on
-  `development` for 0.2.5; CI run 50507162313 passed both platform jobs,
-  QA run 50507165569 is tracked in Actions**. The interactive harness (`clicking_buttons...`) and the
-  per-theme GTK stylesheet parse test both ran and passed under xvfb on the QA
-  runner. `rc-core` suite passes on both platforms (47 tests).
+* **55 `rc-core` tests pass**, plus 11 GTK shell tests including the interactive
+  harness under xvfb.
+* CI runs fmt / clippy / test / audit / build on real Linux and Windows runners;
+  CI 50514307828 and QA 50514307866 passed on `main` (`3e41afa`). The interactive
+  harness (`clicking_buttons...`) and the per-theme GTK stylesheet parse test ran
+  and passed under xvfb on the QA runner.
 
 ## 0.2.3 — themes (DONE and verified on real runners)
 
@@ -69,19 +68,22 @@ Passed on the QA Linux runner.
 
 High priority:
 
-1. **Linux does not enforce per-site permission rules** — still unaddressed.
-2. **Linux has no external-protocol policy** — still unaddressed.
-3. **Linux downloads have no manager UI** — still unaddressed.
-4. **No interactive test harness** — the largest testing hole.
+1. **Linux has no settings UI for session mode or site rules.**
+2. **Linux downloads have no manager UI** — still unaddressed.
+3. **Interactive test harness coverage is thin** — three buttons only.
+4. **Linux external-protocol policy** — no defined behaviour for non-web schemes.
 5. **Windows cold startup ~7.8 s / memory 300–470 MB** — still open measurement.
 
 Medium / hygiene:
 
-6. Three GitHub issues (#2/#3/#4) are merged epics that were never closed.
-7. Committed release artifacts under `rel2/…rel9/` bloat history.
-8. `wire_events` in `rc-windows/src/app.rs` remains ~150 lines.
+6. Committed release artifacts under `rel2/…rel9/` bloat history.
+7. `wire_events` in `rc-windows/src/app.rs` remains ~150 lines.
+8. **#19 (WebView2 ≠ Edge):** documented and improved error/setup UX; replacing
+   the shared WebView2 engine with a standalone pure-Rust engine remains out of scope.
+9. **#20 (Windows ARM64):** native CI build and portable zip added; release asset
+   publication happens with the next tagged release.
 
 ## Non-goals (deliberate)
 
 Accounts/sync/telemetry; an extension ecosystem; an unaudited password manager;
-merging the two shells into one abstraction.
+merging the two shells into one abstraction; bundling a second browser engine.

@@ -2,8 +2,12 @@
 
 ## Windows
 
-**"WebView2 Runtime is missing"** — install Microsoft's Evergreen bootstrapper, or
-use Windows 11 / updated Windows 10 where it ships by default.
+**"WebView2 Runtime is missing"** — WebView2 is a shared Windows rendering
+component, not the Microsoft Edge browser; Edge does not need to be installed.
+Run `scripts\setup-windows.ps1 -InstallWebView2` or install Microsoft's
+Evergreen bootstrapper from
+<https://developer.microsoft.com/microsoft-edge/webview2/>. On Windows 11 and
+updated Windows 10 it ships by default.
 
 **The window opens but there is no toolbar** — a known failure mode that was fixed
 in 0.2.0 by loading the browser UI from a local virtual host; it should not occur

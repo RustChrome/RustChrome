@@ -19,7 +19,8 @@ None currently tracked.
    omnibox actions, find-in-page and bookmarks are not yet exercised; expand the
    harness over time rather than letting it stay a three-click smoke test.
 
-3. Publish 0.2.5 from `development` once QA is green.
+3. **Linux has no settings UI for session mode or site rules.** `prefs.json`
+   stores both, but only the search engine is selectable from the menu.
 
 ## Medium
 
@@ -36,7 +37,7 @@ None currently tracked.
 7. **Memory 300–470 MB.** Must be reduced with measurement, not adjectives.
 
 8. **Stale repo hygiene (partially resolved):** the three shipped epics (#2, #3,
-   #4) are now closed; the generated release artifacts committed under
+   #4) are closed; the generated release artifacts committed under
    `rel2/…rel9/` still bloat history and should move to GitHub Releases.
 
 ## User-reported issues
@@ -45,24 +46,17 @@ None currently tracked.
   and toolbar both expose a New tab button.
 * **#18 (fixed):** the setup-created shortcut uses a stable working directory; an
   uninstall script removes both shortcut and install folder.
+* **#19 (addressed, engine scope documented):** WebView2 Runtime is a shared
+  Windows component, not the Edge browser; startup error and setup script now
+  explain this and `setup-windows.ps1 -InstallWebView2` installs the runtime
+  without Edge. Bundling a pure-Rust replacement engine is out of scope.
+* **#20 (implemented):** Windows ARM64 native build, smoke/probe/compat gates and
+  portable `aarch64` zip in CI/QA; architecture-aware setup script.
 
 ## Low
 
-9. Stale doc micro-claims (README binary size). The old "37 tests" claim is
-   now 47 and corrected across the docs and wiki.
-
-## Work in progress (0.2.3 themes)
-
-Implemented in `rc-core` (verified: 47 tests) and written in both shells. The
-Linux shell (GTK) and Windows shell (`chrome.html`) wiring is **not yet
-compiled** in this sandbox — the sandbox lacks `webkit2gtk-4.0` (only 4.1 is
-present) and there is no Windows host. It must pass the real-runner qa.yml gates
-before the 0.2.3 release is cut. Items to verify there:
-
-* Linux: per-theme GTK stylesheet parse under xvfb (test added), theme picker
-  menu, toolbar-cycle button, new-tab/tab-background colours.
-* Windows: injected `html[data-theme]` blocks render for every theme, theme menu
-  cycle + label, new-tab/error pages.
+9. Stale doc micro-claims (README binary size, timing and line count). Corrected
+   to match the measured QA numbers and current workspace layout.
 
 ## Interactive test harness — VERIFIED (real-runner, 2026-11-27)
 

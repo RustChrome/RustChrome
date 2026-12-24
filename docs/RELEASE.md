@@ -21,10 +21,10 @@ are ignored.
    `cargo audit`, measurement, compatibility).
 4. **Artifacts.** Download the run's artifacts. They are built from the release
    commit, not from a developer machine.
-5. **Verify.** `sha256sum -c` both `.sha256` files, on Linux, in the directory the
-   archives live in.
+5. **Verify.** `sha256sum -c` every `.sha256` file (Linux x86_64, Windows x64,
+   Windows ARM64), on Linux, in the directory the archives live in.
 6. **Draft.** `gh release create <tag> --draft --prerelease --notes-file …` with
-   the four assets.
+   the assets from CI.
 7. **Confirm the tag target.** A draft targets a branch name, not a SHA. Make sure
    `main` points at the release commit before publishing, or the tag will land on
    older code; keep `development` as the integration branch until then.
@@ -36,6 +36,7 @@ are ignored.
 # after downloading the release assets
 sha256sum -c rustchrome-<version>-x86_64-linux.tar.gz.sha256
 sha256sum -c rustchrome-<version>-x86_64-windows.zip.sha256
+sha256sum -c rustchrome-<version>-aarch64-windows.zip.sha256
 ```
 
 The checksum file is written with LF endings by CI, because a CRLF file fails

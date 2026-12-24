@@ -58,9 +58,15 @@ fn main() {
 fn run(smoke: bool, probe: Option<String>) -> Result<(), String> {
     let runtime = webview::runtime_version().ok_or_else(|| {
         "The Microsoft Edge WebView2 Runtime is not installed.\n\n\
-         RustChrome needs it to render pages. Download the Evergreen Bootstrapper from\n\
+         WebView2 is a shared Windows rendering component, not the Microsoft Edge\n\
+         browser: you do not need Edge installed or running to use RustChrome.\n\
+         RustChrome cannot render pages without it because it uses Chromium through\n\
+         WebView2 rather than bundling its own engine.\n\n\
+         Install the WebView2 Runtime (Evergreen Bootstrapper, ~2 MB, matches your\n\
+         CPU architecture) from\n\
          https://developer.microsoft.com/microsoft-edge/webview2/\n\
-         install it, then start RustChrome again."
+         or run: scripts\\setup-windows.ps1 -InstallWebView2\n\
+         Then start RustChrome again."
             .to_string()
     })?;
 

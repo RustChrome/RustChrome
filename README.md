@@ -29,7 +29,7 @@ Chrome's interface, without Chrome's appetite for your data.
 RustChrome gives you the browser you already know how to use — tabs, omnibox, bookmarks,
 a familiar toolbar — and pairs it with a privacy posture you usually have to install
 a dozen extensions to approach. It's a single small binary on top of your system's
-web engine (WebKitGTK on Linux, Microsoft Edge WebView2 on Windows), starts quickly,
+web engine (WebKitGTK on Linux, WebView2/Chromium on Windows), starts quickly,
 and stays light when idle.
 
 It is not another Blink fork. It's a lean, honest shell that treats your machine as
@@ -92,14 +92,17 @@ or the [setup guide](docs/SETUP.md). The browser also opens a first-run
 setup tab automatically; reopen it from ⋮ → First-run setup. Troubleshooting and known issues live in the
 **[wiki](https://github.com/RustChrome/RustChrome/wiki)**.
 
-**Windows 10/11 — portable.** Download `rustchrome-0.2.5-x86_64-windows.zip` from
-the [releases page](https://github.com/RustChrome/RustChrome/releases) (or run
-[`scripts/setup-windows.ps1`](scripts/setup-windows.ps1), which verifies the
-SHA-256 and creates a Start Menu shortcut). Unzip anywhere and run
-`rustchrome.exe` — nothing is written to the registry. The Microsoft Edge WebView2
-Runtime is required: it ships with Windows 11 and current Windows 10. The build
-links a static C runtime, so no Visual C++ redistributable is needed. Build steps
-and limitations: [`docs/WINDOWS.md`](docs/WINDOWS.md).
+**Windows 10/11 — portable (x64 and ARM64).** Download
+`rustchrome-0.2.5-x86_64-windows.zip` or `rustchrome-0.2.5-aarch64-windows.zip`
+from the [releases page](https://github.com/RustChrome/RustChrome/releases), or run
+[`scripts/setup-windows.ps1`](scripts/setup-windows.ps1) (add `-InstallWebView2`
+to install the runtime if needed; it verifies the SHA-256 and creates a Start Menu
+shortcut, picking the zip for your CPU architecture). Unzip anywhere and run
+`rustchrome.exe` — nothing is written to the registry. The **WebView2 Runtime** is
+required: it ships with Windows 11 and current Windows 10, and is a shared Windows
+component, *not* the Microsoft Edge browser (Edge does not need to be installed).
+The build links a static C runtime, so no Visual C++ redistributable is needed.
+Build steps and limitations: [`docs/WINDOWS.md`](docs/WINDOWS.md).
 
 **Linux.** Grab `rustchrome-0.2.5-x86_64-linux.tar.gz` and its `.sha256` from the
 [releases page](https://github.com/RustChrome/RustChrome/releases), or run
@@ -157,15 +160,18 @@ cargo build --release
 | [`docs/RELEASE.md`](docs/RELEASE.md) | how a release is built, verified and published |
 | [`docs/WINDOWS.md`](docs/WINDOWS.md) | Windows requirements and limitations |
 
-Supported today: **Linux x86_64** (GTK3 + WebKitGTK 4.1) and **Windows 10/11 x86_64**
-(Win32 + WebView2). macOS and Android are not supported; see `ROADMAP.md`.
+Supported today: **Linux x86_64** (GTK3 + WebKitGTK 4.1), **Windows 10/11 x86_64**
+and **Windows 11 ARM64** (Win32 + WebView2). macOS and Android are not supported;
+see `ROADMAP.md`.
 
 ### Under the hood
 
-- **Rust**, GTK3, WebKitGTK — ~1.8k lines, one file, no framework.
-- **Fast where it counts:** ~0.5 s cold start, ~0% idle CPU, ~380 MB with a page open
-  (≈320 MB in low‑memory mode). The idle number came from killing WebKitGTK's
-  overlay‑scrollbar repaint loop, which quietly burns ~19% CPU in most WebKit shells.
+- **Rust**, GTK3, WebKitGTK — two native shells plus a shared `rc-core`, no UI framework.
+- **Fast where it counts:** ~1.9 s cold start on CI, ~0.4% idle CPU, ~474 MB summed
+  process-tree memory with a page open (see [`docs/QA.md`](docs/QA.md) for how these
+  numbers were measured and their caveats). The idle number came from killing
+  WebKitGTK's overlay-scrollbar repaint loop, which quietly burns ~19% CPU in most
+  WebKit shells.
 - **Small surface:** no background services, no privileged daemons, no injected network
   proxy — the whole browser is one process you can `kill`.
 

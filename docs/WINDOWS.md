@@ -1,8 +1,9 @@
 # RustChrome for Windows
 
-Windows build of RustChrome: a native Win32 window driving the Microsoft Edge
-WebView2 (Chromium) engine. The Linux GTK3/WebKitGTK build is unchanged and
-still lives in this repository's root package.
+Windows build of RustChrome: a native Win32 window driving the WebView2
+(Chromium) engine through the Microsoft Edge WebView2 Runtime. The Linux
+GTK3/WebKitGTK build is unchanged and still lives in this repository's root
+package.
 
 Status: **beta (0.2.5)**. It compiles, launches and renders on Windows; treat it
 as a working browser shell under active development, not a finished product.
@@ -11,27 +12,39 @@ as a working browser shell under active development, not a finished product.
 
 | | |
 |---|---|
-| OS | Windows 10 (1809+) x64, Windows 11 x64 |
+| OS | Windows 10 (1809+) x64, Windows 11 x64, Windows 11 ARM64 |
 | Engine | Microsoft Edge **WebView2 Runtime** (Evergreen) |
 | C runtime | none — the CRT is linked statically |
 
-The WebView2 Runtime is preinstalled on Windows 11 and on Windows 10 1803+ with
-the November 2022 update, but it is **not** guaranteed on clean Windows 10, LTSC
+The WebView2 Runtime is a shared Windows component that supplies the Chromium
+engine; it is **not** the Microsoft Edge browser, and Edge does not need to be
+installed or running for RustChrome to work. RustChrome does not bundle Chromium
+and cannot replace the engine with a pure-Rust one; both shells use the
+platform's web engine by design.
+
+The runtime is preinstalled on Windows 11 and on Windows 10 1803+ with the
+November 2022 update, but it is **not** guaranteed on clean Windows 10, LTSC
 or Windows Server installs. RustChrome checks for it at startup and shows an
 actionable message instead of crashing if it is missing.
 
-If it is missing: download the Evergreen Bootstrapper from
+If it is missing, either run
+`powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1 -InstallWebView2`
+(which downloads Microsoft's ~2 MB Evergreen Bootstrapper, verifies its
+Authenticode signature, and installs the matching runtime silently without
+installing Edge), or download the Evergreen Bootstrapper from
 <https://developer.microsoft.com/microsoft-edge/webview2/> and run it, then
 start RustChrome again.
 
-The runtime auto-updates through Microsoft Edge. RustChrome cannot pin its
-version; a Chromium update can change rendering and fingerprint behaviour
-without a RustChrome release.
+The Evergreen Runtime updates through Microsoft's Edge Updater component, not
+through the Edge browser itself. RustChrome cannot pin its version; a Chromium
+update can change rendering and fingerprint behaviour without a RustChrome
+release.
 
 ## Install (portable)
 
-1. Run `scripts\setup-windows.ps1` (or download
-   `rustchrome-0.2.5-x86_64-windows.zip` from the 0.2.5 release assets).
+1. Run `scripts\setup-windows.ps1` (or download `rustchrome-0.2.5-x86_64-windows.zip`
+   for x64 / `rustchrome-0.2.5-aarch64-windows.zip` for ARM64 from the 0.2.5
+   release assets). The setup script picks the zip for your CPU architecture.
 2. Verify the SHA-256 against the `.sha256` file next to the zip; the setup
    script does this for you.
 3. Extract anywhere and run `rustchrome.exe`. No admin rights.
@@ -40,8 +53,10 @@ without a RustChrome release.
 
 ## Build from source
 
-Requires the MSVC toolchain (`x86_64-pc-windows-msvc`), Visual Studio 2022
-Build Tools with the C++ workload, and the Windows SDK.
+Requires the MSVC toolchain (`x86_64-pc-windows-msvc` or
+`aarch64-pc-windows-msvc` for ARM64), Visual Studio 2022 Build Tools with the
+C++ workload, and the Windows SDK. CI builds and packages both architectures
+(`rustchrome-windows-x64` and `rustchrome-windows-arm64`).
 
 ```powershell
 cargo build --release -p rustchrome-win
@@ -108,8 +123,9 @@ site data never touch disk and a crash cannot leak a session. On top of that:
   the two builds are not byte-for-byte comparable.
 * Font metrics cannot be normalised.
 * Fingerprint parity with Tor Browser is not claimed on either platform.
-* "Lightweight" on Windows means startup and RAM, not disk: Chromium is already
-  installed system-wide for Edge and is shared, but it is not small.
+* "Lightweight" on Windows means startup and RAM, not disk: the Evergreen
+  WebView2 Runtime is installed system-wide and shared with other WebView2 apps,
+  but Chromium is not small.
 
 ## Known gaps
 

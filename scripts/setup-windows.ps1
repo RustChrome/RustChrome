@@ -1,13 +1,37 @@
-# RustChrome 0.2.5 setup for Windows x64. Verifies the published checksum.
+param(
+  [switch]$InstallWebView2
+)
+# RustChrome 0.2.5 setup for Windows. Verifies the published checksum.
 $ErrorActionPreference = 'Stop'
 $Version = '0.2.5'
 $Base = "https://github.com/RustChrome/RustChrome/releases/download/v$Version"
-$Zip = "rustchrome-$Version-x86_64-windows.zip"
-$Tmp = Join-Path $env:TEMP "rustchrome-$Version"
+
+# The WebView2 Runtime is a shared Windows component; it is not the Edge browser
+# and does not require Edge to be installed. Only the rendering engine is shared.
+# Official bootstrapper: downloads the Evergreen Runtime matching the CPU.
+# See https://developer.microsoft.com/microsoft-edge/webview2/
+$WebView2Bootstrapper = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703'
+if ($InstallWebView2) {
+  $Installer = Join-Path $env:TEMP 'MicrosoftEdgeWebview2Setup.exe'
+  Write-Host 'Downloading the Microsoft Edge WebView2 Runtime bootstrapper...'
+  Invoke-WebRequest -Uri $WebView2Bootstrapper -OutFile $Installer
+  $sig = Get-AuthenticodeSignature -FilePath $Installer
+  if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft') {
+    throw "WebView2 installer signature check failed: $($sig.Status)"
+  }
+  Write-Host 'Installing the WebView2 Runtime (this does not install Microsoft Edge)...'
+  $p = Start-Process -FilePath $Installer -ArgumentList '/silent', '/install' -PassThru -Wait
+  if ($p.ExitCode -ne 0) { throw "WebView2 Runtime installation failed with exit code $($p.ExitCode)" }
+  Remove-Item $Installer -Force -ErrorAction SilentlyContinue
+}
+
+$Arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
+$Zip = "rustchrome-$Version-$Arch-windows.zip"
+$Tmp = Join-Path $env:TEMP "rustchrome-$Version-$Arch"
 $Dest = Join-Path $env:LOCALAPPDATA 'RustChrome'
 New-Item -ItemType Directory -Force -Path $Tmp, $Dest | Out-Null
 
-Write-Host "Downloading RustChrome $Version..."
+Write-Host "Downloading RustChrome $Version ($Arch)..."
 Invoke-WebRequest -Uri "$Base/$Zip" -OutFile (Join-Path $Tmp $Zip)
 Invoke-WebRequest -Uri "$Base/$Zip.sha256" -OutFile (Join-Path $Tmp "$Zip.sha256")
 
@@ -28,6 +52,6 @@ $link.WorkingDirectory = $env:WINDIR
 $link.IconLocation = "$exe,0"
 $link.Save()
 
-Write-Host "RustChrome $Version installed to $Dest"
+Write-Host "RustChrome $Version ($Arch) installed to $Dest"
 Write-Host "Start Menu shortcut: $shortcut"
-Write-Host "To remove both the shortcut and the app folder, run scripts\\uninstall-windows.ps1"
+Write-Host 'To remove both the shortcut and the app folder, run scripts\uninstall-windows.ps1'
