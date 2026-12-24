@@ -1,7 +1,8 @@
 # Project Status
 
-Last verified: 2026-12-25 (HEAD `3e41afa`, branch `development` / `main`; green CI/QA
-runs 50514307828 / 50514307866). Previous verified snapshot: 2026-12-19 (`3e41afa`).
+Last verified: 2026-12-25 (branch `development` at `c95e602` + docs refresh; green CI/QA
+runs 51658408317 / 51658408256 — Linux, Windows x64 and Windows ARM64).
+Previous verified snapshot: 2026-12-19 (`3e41afa`, runs 50514307828 / 50514307866).
 
 This file records the *verified* state of the repo on each steward session. It is
 updated when reality changes, not when opinions do.
@@ -27,16 +28,18 @@ The project correctly documents this is not anonymity and does not hide IPs.
 
 ## What is verified working
 
-* Both shells build and release (Linux tarball, Windows ZIP with static CRT);
-  ARM64 Windows added to CI/QA in this session.
+* Both shells build and release (Linux tarball, Windows x64 and ARM64 ZIPs with
+  static CRT); Windows ARM64 build, smoke/probe/compat and packaging are green
+  in CI/QA (1.2 s startup, ~402 MB summed tree, 4/4 compat, 18/18 privacy).
 * Privacy dashboard rendered only in `rc-core`.
 * `rc-core` typed, single-writer `prefs.json` store.
 * **55 `rc-core` tests pass**, plus 11 GTK shell tests including the interactive
   harness under xvfb.
-* CI runs fmt / clippy / test / audit / build on real Linux and Windows runners;
-  CI 50514307828 and QA 50514307866 passed on `main` (`3e41afa`). The interactive
-  harness (`clicking_buttons...`) and the per-theme GTK stylesheet parse test ran
-  and passed under xvfb on the QA runner.
+* CI runs fmt / clippy / test / audit / build on real Linux, Windows x64 and
+  Windows ARM64 runners; CI 51658408317 and QA 51658408256 passed on
+  `development` (`c95e602`). The interactive harness (`clicking_buttons...`) and
+  the per-theme GTK stylesheet parse test ran and passed under xvfb on the QA
+  runner.
 
 ## 0.2.3 — themes (DONE and verified on real runners)
 

@@ -50,8 +50,9 @@ None currently tracked.
   Windows component, not the Edge browser; startup error and setup script now
   explain this and `setup-windows.ps1 -InstallWebView2` installs the runtime
   without Edge. Bundling a pure-Rust replacement engine is out of scope.
-* **#20 (implemented):** Windows ARM64 native build, smoke/probe/compat gates and
-  portable `aarch64` zip in CI/QA; architecture-aware setup script.
+* **#20 (implemented, verified on `windows-11-arm`):** Windows ARM64 native build,
+  smoke/probe/compat gates and portable `aarch64` zip in CI/QA (CI 51658408317,
+  QA 51658408256); architecture-aware setup script.
 
 ## Low
 

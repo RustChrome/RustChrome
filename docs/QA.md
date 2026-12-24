@@ -110,6 +110,16 @@ Reported honestly. Nothing here is a roadmap promise.
 CI: https://github.com/RustChrome/RustChrome/actions/runs/50514307828 (Linux + Windows x64, pass)
 QA: https://github.com/RustChrome/RustChrome/actions/runs/50514307866 (Linux + Windows x64, pass)
 
+### Current `development` runs (ARM64 added, #19/#20)
+
+CI: https://github.com/RustChrome/RustChrome/actions/runs/51658408317 (Linux, Windows x64, Windows ARM64 — pass)
+QA: https://github.com/RustChrome/RustChrome/actions/runs/51658408256 (Linux, Windows x64, Windows ARM64 — pass)
+
+Windows ARM64 (`windows-11-arm`, 4 vCPU, software rendering): 1.2 s startup,
+~402 MB summed process-tree memory (8 processes), ~1% idle CPU over 5 s,
+973 KB executable, 4/4 website compatibility, privacy probe 18/18.
+Artifacts: `rustchrome-windows-arm64` (portable zip + SHA-256), `qa-windows-arm64`.
+
 ### Fixes in 0.2.5 (development)
 
 - **#16 (Linux):** the system title bar and its window controls are unchanged;
