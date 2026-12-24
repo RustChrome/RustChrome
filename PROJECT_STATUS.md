@@ -83,8 +83,8 @@ Medium / hygiene:
 7. `wire_events` in `rc-windows/src/app.rs` remains ~150 lines.
 8. **#19 (WebView2 ≠ Edge):** documented and improved error/setup UX; replacing
    the shared WebView2 engine with a standalone pure-Rust engine remains out of scope.
-9. **#20 (Windows ARM64):** native CI build and portable zip added; release asset
-   publication happens with the next tagged release.
+9. **#20 (Windows ARM64):** native CI build, portable zip and published `v0.2.5`
+   asset (`rustchrome-0.2.5-aarch64-windows.zip`).
 
 ## Non-goals (deliberate)
 
