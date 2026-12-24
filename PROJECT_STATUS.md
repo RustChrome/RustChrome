@@ -1,7 +1,7 @@
 # Project Status
 
-Last verified: 2026-12-25 (branch `development` at `c95e602` + docs refresh; green CI/QA
-runs 51658408317 / 51658408256 — Linux, Windows x64 and Windows ARM64).
+Last verified: 2026-12-25 (branch `main` / `development` at `57346f0` + docs refresh;
+green CI/QA runs 51661052934 / 51661053095 — Linux, Windows x64 and Windows ARM64).
 Previous verified snapshot: 2026-12-19 (`3e41afa`, runs 50514307828 / 50514307866).
 
 This file records the *verified* state of the repo on each steward session. It is
@@ -36,8 +36,8 @@ The project correctly documents this is not anonymity and does not hide IPs.
 * **55 `rc-core` tests pass**, plus 11 GTK shell tests including the interactive
   harness under xvfb.
 * CI runs fmt / clippy / test / audit / build on real Linux, Windows x64 and
-  Windows ARM64 runners; CI 51658408317 and QA 51658408256 passed on
-  `development` (`c95e602`). The interactive harness (`clicking_buttons...`) and
+  Windows ARM64 runners; CI 51661052934 and QA 51661053095 passed on
+  `main`. The interactive harness (`clicking_buttons...`) and
   the per-theme GTK stylesheet parse test ran and passed under xvfb on the QA
   runner.
 
