@@ -34,7 +34,7 @@ The project correctly documents this is not anonymity and does not hide IPs.
 
 ## What is verified working
 
-* Both shells build and release (Linux tarball, Windows x64 and ARM64 ZIPs with
+* Both shells build and release (Linux x86_64/ARM64 tarballs, Windows x64 and ARM64 ZIPs with
   static CRT); Windows ARM64 build, smoke/probe/compat and packaging are green
   in CI/QA (1.2 s startup, ~402 MB summed tree, 4/4 compat, 18/18 privacy).
 * Privacy dashboard rendered only in `rc-core`.

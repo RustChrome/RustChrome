@@ -104,7 +104,8 @@ component, *not* the Microsoft Edge browser (Edge does not need to be installed)
 The build links a static C runtime, so no Visual C++ redistributable is needed.
 Build steps and limitations: [`docs/WINDOWS.md`](docs/WINDOWS.md).
 
-**Linux.** Grab `rustchrome-0.3.0-x86_64-linux.tar.gz` and its `.sha256` from the
+**Linux (x86_64 or ARM64).** Grab `rustchrome-0.3.0-x86_64-linux.tar.gz` or
+`rustchrome-0.3.0-aarch64-linux.tar.gz` and its `.sha256` from the
 [releases page](https://github.com/RustChrome/RustChrome/releases), or run
 [`scripts/setup-linux.sh`](scripts/setup-linux.sh). Manual install:
 

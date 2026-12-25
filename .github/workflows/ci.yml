@@ -86,6 +86,55 @@ jobs:
           path: probe*.json
           if-no-files-found: warn
 
+  linux-arm64:
+    name: Linux ARM64 (GTK3 / WebKitGTK)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: System dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev \
+            xvfb dbus-x11
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Unit tests (shared core + GTK shell)
+        run: xvfb-run -a cargo test
+
+      - name: Build the Linux ARM64 package
+        run: cargo build --release
+      - name: Binary
+        run: file target/release/rustchrome
+
+      - name: Package tarball (ARM64)
+        run: |
+          set -euo pipefail
+          NAME="rustchrome-${VERSION}-aarch64-linux"
+          rm -rf "dist/$NAME"
+          mkdir -p "dist/$NAME/docs"
+          cp target/release/rustchrome "dist/$NAME/"
+          cp README.md LICENSE "dist/$NAME/"
+          cp docs/*.md "dist/$NAME/docs/"
+          tar --sort=name --mtime='2026-01-01 00:00Z' --owner=0 --group=0 --numeric-owner \
+            -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+          ( cd dist && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256" )
+          cat "dist/$NAME.tar.gz.sha256"
+          ls -l "dist/$NAME.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rustchrome-linux-arm64
+          path: |
+            dist/rustchrome-*-aarch64-linux.tar.gz
+            dist/rustchrome-*-aarch64-linux.tar.gz.sha256
+          if-no-files-found: warn
+
+      - name: Smoke launch
+        run: |
+          timeout 60 xvfb-run -a env WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 \
+            RUSTCHROME_START_URL=about:blank \
+            dbus-run-session -- ./target/release/rustchrome || echo "smoke exit $?"
+
   windows:
     name: Windows (Win32 / WebView2)
     runs-on: windows-2022

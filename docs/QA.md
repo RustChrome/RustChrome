@@ -156,5 +156,5 @@ Artifacts: `rustchrome-windows-arm64` (portable zip + SHA-256), `qa-windows-arm6
 * No Tor integration and no claim of anonymity. IP address is untouched.
 * No macOS or Android target.
 * No PDF viewer beyond what the engine renders inline.
-* CI produces a portable tarball for Linux x86_64; no `.deb`, `.rpm`,
+* CI produces portable tarballs for Linux x86_64 and ARM64; no `.deb`, `.rpm`,
   Flatpak or AppImage is produced.
