@@ -260,6 +260,7 @@
 
 <div id="menu" class="panel hidden">
   <button class="item" data-act="newtab"><span>New tab</span><span class="key">Ctrl+T</span></button>
+  <button class="item" data-act="incognito"><span>New incognito tab</span><span class="key">Ctrl+Shift+N</span></button>
   <button class="item" data-act="reopen"><span>Reopen closed tab</span><span class="key">Ctrl+Shift+T</span></button>
   <button class="item" data-act="closed"><span>Recently closed…</span></button>
   <button class="item" data-act="tabsearch"><span>Search tabs…</span><span class="key">Ctrl+Shift+A</span></button>
@@ -277,6 +278,7 @@
   <button class="item" data-act="page-privacy"><span>Privacy</span></button>
   <button class="item" data-act="downloads"><span>Downloads</span><span class="key" id="dlcount"></span></button>
   <div class="sep"></div>
+  <button class="item" data-act="toggleshield"><span>Toggle site shield (current site)</span></button>
   <button class="item" data-act="newidentity"><span>New identity (clear cookies + site data)</span></button>
   <button class="item" data-act="clear-on-exit"><span id="clearlabel">Clear data on exit: on</span></button>
   <div class="sep"></div>
@@ -299,6 +301,16 @@
   <div class="row">
     <div><div class="label">Strict mode</div><div class="hint">Deny WebGL and remove WebRTC entirely. Breaks some sites; off by default.</div></div>
     <button class="toggle" data-pref="strict"></button>
+  </div>
+
+  <div class="row">
+    <div><div class="label">Tracker blocking</div><div class="hint">EasyPrivacy-derived rules with a per-site shield; on by default</div></div>
+    <button class="toggle" data-pref="block_trackers"></button>
+  </div>
+
+  <div class="row">
+    <div><div class="label">EasyList ad filtering</div><div class="hint">Opt-in ad rules; add your own to filters.txt in the data folder</div></div>
+    <button class="toggle" data-pref="block_ads"></button>
   </div>
 
   <div class="row">
@@ -499,6 +511,9 @@
       }
     }
     if (sel.value !== s.prefs.engine) sel.value = s.prefs.engine;
+    for (const b of document.querySelectorAll("[data-pref]")) {
+      b.classList.toggle("on", !!(s.prefs && s.prefs[b.dataset.pref]));
+    }
     $("us-dir").textContent = s.userscripts_dir;
     $("dl-dir").textContent = s.downloads_dir;
     $("about").textContent = "v" + s.version + " · WebView2 " + s.runtime;
@@ -746,6 +761,8 @@
       const next = (i + 1) % list.length;
       post({ cmd: "setpref", key: "theme", value: list[next][0] });
     },
+    incognito: () => post({ cmd: "incognito" }),
+    toggleshield: () => post({ cmd: "toggleshield" }),
     settings: () => openPanel("panel-settings"),
     quit: () => post({ cmd: "quit" })
   };
@@ -756,6 +773,12 @@
       const fn = menuActions[act];
       if (fn) fn();
       if (act !== "downloads" && act !== "settings") closePanels();
+    });
+  }
+  for (const b of document.querySelectorAll("[data-pref]")) {
+    b.addEventListener("click", () => {
+      const key = b.dataset.pref;
+      post({ cmd: "setpref", key, value: !(state && state.prefs && state.prefs[key]) });
     });
   }
   for (const b of document.querySelectorAll("[data-act]")) {

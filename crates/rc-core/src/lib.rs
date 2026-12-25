@@ -6,6 +6,7 @@
 
 pub mod dashboard;
 pub mod features;
+pub mod filter;
 pub mod privacy;
 pub mod setup;
 pub mod store;

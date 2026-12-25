@@ -1,4 +1,4 @@
-# Documentation index (0.2.5)
+# Documentation index (0.3.0)
 
 Everything here describes the browser on the `development` branch. Historical
 release notes stay on `main`-era tags and are not rewritten.
@@ -7,7 +7,7 @@ release notes stay on `main`-era tags and are not rewritten.
 
 - [Landing page](../site/index.html) — what RustChrome is and how to install it.
 - [Setup guide](SETUP.md) — one-command Linux/Windows installers, checksums, source builds.
-- [Release notes](releases/0.2.5.md) — what changed in 0.2.5.
+- [Release notes](releases/0.3.0.md) — what changed in 0.3.0.
 - [Wiki home](wiki/Home.md) — short, linked overview for new users.
 
 ## Using it

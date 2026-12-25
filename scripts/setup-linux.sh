@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# RustChrome 0.2.5 setup for Linux x86_64. Verifies the published checksum.
+# RustChrome 0.3.0 setup for Linux x86_64. Verifies the published checksum.
 set -euo pipefail
 
-VERSION="0.2.5"
+VERSION="0.3.0"
 REPO="RustChrome/RustChrome"
 BASE="https://github.com/${REPO}/releases/download/v${VERSION}"
 NAME="rustchrome-${VERSION}-x86_64-linux"

@@ -148,11 +148,13 @@ Artifacts: `rustchrome-windows-arm64` (portable zip + SHA-256), `qa-windows-arm6
   depending on the engine.
 * No extensions beyond userscripts. No Web Store, no `chrome.*` APIs.
 * No password manager, no autofill, no sync, no accounts, no telemetry.
-* No ad or tracker blocker. Neither engine exposes a request-blocking API here;
-  tracking prevention (Windows) and ITP (Linux) are engine heuristics, not a
-  blocker, and no blocked-request count is shown because none is available.
+* Ad and tracker blocking is partial on both engines, with no blocked-request
+  count shown because neither exposes one. Windows uses WebView2
+  `WebResourceRequested` (request-level) plus tracking prevention; WebKitGTK 4.1
+  has no request-level API, so Linux uses navigation policy decisions and an
+  injected JS guard, which cannot stop every parser-loaded subresource.
 * No Tor integration and no claim of anonymity. IP address is untouched.
 * No macOS or Android target.
 * No PDF viewer beyond what the engine renders inline.
-* Linux packaging is a tarball; no `.deb`, `.rpm`, Flatpak or AppImage is
-  produced by CI.
+* CI produces a portable tarball for Linux x86_64; no `.deb`, `.rpm`,
+  Flatpak or AppImage is produced.

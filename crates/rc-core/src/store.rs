@@ -47,6 +47,10 @@ pub struct Prefs {
     pub autoclear: bool,
     /// The in-browser first-run setup page has been shown.
     pub setup_seen: bool,
+    /// EasyList-derived ad filtering (opt-in; off by default).
+    pub block_ads: bool,
+    /// EasyPrivacy-derived tracker blocking with a per-site shield (on by default).
+    pub block_trackers: bool,
 }
 
 impl Default for Prefs {
@@ -66,6 +70,8 @@ impl Default for Prefs {
             zoom: 1.0,
             autoclear: true,
             setup_seen: false,
+            block_ads: false,
+            block_trackers: true,
         }
     }
 }
@@ -139,6 +145,8 @@ impl Prefs {
             "show_bookmarks" => self.show_bookmarks,
             "find_case" => self.find_case,
             "autoclear" => self.autoclear,
+            "block_ads" => self.block_ads,
+            "block_trackers" => self.block_trackers,
             "theme" => self.is_dark(),
             _ => return None,
         })
@@ -174,6 +182,10 @@ impl Prefs {
             }
             "find_case" => self.find_case = value.as_bool().unwrap_or(self.find_case),
             "autoclear" => self.autoclear = value.as_bool().unwrap_or(self.autoclear),
+            "block_ads" => self.block_ads = value.as_bool().unwrap_or(self.block_ads),
+            "block_trackers" => {
+                self.block_trackers = value.as_bool().unwrap_or(self.block_trackers)
+            }
             "engine" => {
                 if let Some(id) = value.as_str() {
                     if SEARCH_ENGINES.iter().any(|e| e.0 == id) {

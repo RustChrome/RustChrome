@@ -5,7 +5,7 @@ engine your system already has instead of shipping one: **GTK3 + WebKitGTK 4.1**
 Linux, **Win32 + WebView2** on Windows. MIT licensed, no telemetry, no accounts, no
 sync server, no history database.
 
-**Current release: 0.2.5** — [download](https://github.com/RustChrome/RustChrome/releases/latest).
+**Current release: 0.3.0** — [download](https://github.com/RustChrome/RustChrome/releases/latest).
 Full release. Known limitations are still listed in [Known Issues](Known-Issues).
 
 ## Start here

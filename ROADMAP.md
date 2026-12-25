@@ -39,12 +39,19 @@ Identity, no telemetry.
   "Frame load interrupted" error pages fixed (#12), Windows chrome layout/menu
   fixes (#13, #15), and Linux media playback enabled.
 
-## Shipped — 0.2.5 (on `development`)
+## Shipped — 0.3.0
 
-* Bookmark titles and URLs are HTML-escaped on `about:rustchrome-bookmarks` and
-  only HTTP(S) links are clickable (PR #17).
-* One-command setup for Linux and Windows, a new-user landing page
-  (`site/index.html`) and a complete docs/wiki refresh.
+* uBlock-style ad blocking (opt-in, offline EasyList/uBlock Origin subset and
+  cosmetic `##` hiding) and EasyPrivacy-derived tracker
+  blocking (default on), with `filters.txt` custom rules, `@@` exceptions and
+  a per-site shield. Request-level on Windows WebView2; navigation policy plus
+  an injected JS guard on WebKitGTK 4.1, which has no request-level API.
+* Per-site zoom memory (`zoom.json`), incognito windows on Linux and isolated
+  InPrivate tabs on Windows (`Ctrl+Shift+N`), keyboard-driven tab search
+  (↑/↓/Enter/Esc on `Ctrl+Shift+A`).
+* Earlier 0.3.0 work: bookmark titles and URLs HTML-escaped on
+  `about:rustchrome-bookmarks` (PR #17), one-command setup scripts, a new-user
+  landing page and the docs/wiki refresh.
 
 ## Shipped — 0.2.1 / 0.2.2
 
@@ -60,12 +67,6 @@ Identity, no telemetry.
   "Frame load interrupted" error pages fixed (#12), Windows chrome layout/menu
   fixes (#13, #15), and Linux media playback enabled.
 
-## Shipped — 0.2.5 (on `development`)
-
-* Bookmark titles and URLs are HTML-escaped on `about:rustchrome-bookmarks` and
-  only HTTP(S) links are clickable (PR #17).
-* One-command setup for Linux and Windows, a new-user landing page
-  (`site/index.html`) and a complete docs/wiki refresh.
 
 ## Audit-driven work (after 0.2.0)
 
@@ -99,12 +100,12 @@ protocol policy that exists on Windows but not on Linux.
    hardware before anyone optimises it.
 4. **Memory.** 300–470 MB is a browser, not a lightweight browser. The next
    release should beat it with evidence, not adjectives.
-5. **Ad and tracker blocking**, only if an engine actually exposes a
-   request-level API. No cosmetic shields that block nothing.
+5. **Stronger Linux blocking.** WebKitGTK 4.1 has no request-level API; do
+   not add cosmetic shields that block nothing.
 
 ## Later, if it survives
 
-* Additional Linux packaging: `.deb`, `.rpm`, Flatpak.
+* Additional Linux packaging: Flatpak, AppImage (no `.deb`/`.rpm`).
 * macOS (WKWebView) — a fourth shell against the same core.
 * Android — a different browser, not a port.
 * Optional Tor transport via Arti. Optional, off by default, and never described

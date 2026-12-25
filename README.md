@@ -93,7 +93,7 @@ setup tab automatically; reopen it from ⋮ → First-run setup. Troubleshooting
 **[wiki](https://github.com/RustChrome/RustChrome/wiki)**.
 
 **Windows 10/11 — portable (x64 and ARM64).** Download
-`rustchrome-0.2.5-x86_64-windows.zip` or `rustchrome-0.2.5-aarch64-windows.zip`
+`rustchrome-0.3.0-x86_64-windows.zip` or `rustchrome-0.3.0-aarch64-windows.zip`
 from the [releases page](https://github.com/RustChrome/RustChrome/releases), or run
 [`scripts/setup-windows.ps1`](scripts/setup-windows.ps1) (add `-InstallWebView2`
 to install the runtime if needed; it verifies the SHA-256 and creates a Start Menu
@@ -104,14 +104,14 @@ component, *not* the Microsoft Edge browser (Edge does not need to be installed)
 The build links a static C runtime, so no Visual C++ redistributable is needed.
 Build steps and limitations: [`docs/WINDOWS.md`](docs/WINDOWS.md).
 
-**Linux.** Grab `rustchrome-0.2.5-x86_64-linux.tar.gz` and its `.sha256` from the
+**Linux.** Grab `rustchrome-0.3.0-x86_64-linux.tar.gz` and its `.sha256` from the
 [releases page](https://github.com/RustChrome/RustChrome/releases), or run
 [`scripts/setup-linux.sh`](scripts/setup-linux.sh). Manual install:
 
 ```bash
-sha256sum -c rustchrome-0.2.5-x86_64-linux.tar.gz.sha256
-tar xzf rustchrome-0.2.5-x86_64-linux.tar.gz
-cd rustchrome-0.2.5-x86_64-linux
+sha256sum -c rustchrome-0.3.0-x86_64-linux.tar.gz.sha256
+tar xzf rustchrome-0.3.0-x86_64-linux.tar.gz
+cd rustchrome-0.3.0-x86_64-linux
 ./rustchrome
 ```
 
@@ -177,10 +177,11 @@ see `ROADMAP.md`.
 
 ---
 
-### Roadmap
+### Shipped in 0.3.0
 
-EasyList‑derived filtering · per‑site zoom memory · incognito windows · keyboard‑driven
-tab search · optional tracker blocking with a per‑site shield · packaged `.deb`/`.rpm`.
+uBlock‑style ad blocking · per‑site zoom memory · incognito windows · keyboard‑driven
+tab search · optional tracker blocking with a per‑site shield.
+See [ROADMAP.md](ROADMAP.md) for what remains.
 
 ---
 

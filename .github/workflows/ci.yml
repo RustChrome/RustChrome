@@ -20,7 +20,7 @@ on:
 
 env:
   # Single source of truth for artifact names; keep in step with Cargo.toml.
-  VERSION: "0.2.5"
+  VERSION: "0.3.0"
 
 jobs:
   linux:
@@ -34,6 +34,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev \
             xvfb dbus-x11
       - uses: dtolnay/rust-toolchain@stable
+      - name: Unit tests (shared core + GTK shell)
+        run: xvfb-run -a cargo test
+
       - name: Build the Linux package (unchanged release path)
         run: cargo build --release
       - name: Binary

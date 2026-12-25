@@ -116,7 +116,7 @@ means the project does not claim it at all.
 | Normalised screen, cores, memory, language, timezone | injected payload plus engine switches | **Verified** — probe compares two sessions |
 | WebGL and WebRTC neutralised in Strict mode | WebKitGTK settings; WebView2 feature removal | **Partial** — the settings are applied, but candidate gathering is not observable from the probe page |
 | Third-party cookies off, ITP / tracking prevention on | cookie manager policy and profile setting | **Partial** — set on both engines, not measured against a real third-party request |
-| Ad and tracker blocking | none | **Not implemented** — not claimed anywhere |
+| Ad and tracker blocking | opt-in offline uBlock/EasyList rules + `##` cosmetic hiding, default-on tracker rules, per-site shield | **Partial** — request-level on Windows; navigation policy + JS guard on Linux, no blocked count |
 | IP address protection | none | **Not implemented** — stated plainly in the README |
 | Permissions denied by default | Linux denies every request; Windows consults per-site rules | **Partial** — code-verified, no automated test drives a permission prompt |
 | New Identity wipes data and rotates the salt | clears the data store, reseeds, reopens one tab | **Partial** — implemented on both shells, exercised manually |

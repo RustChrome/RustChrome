@@ -1,9 +1,9 @@
 param(
   [switch]$InstallWebView2
 )
-# RustChrome 0.2.5 setup for Windows. Verifies the published checksum.
+# RustChrome 0.3.0 setup for Windows. Verifies the published checksum.
 $ErrorActionPreference = 'Stop'
-$Version = '0.2.5'
+$Version = '0.3.0'
 $Base = "https://github.com/RustChrome/RustChrome/releases/download/v$Version"
 
 # The WebView2 Runtime is a shared Windows component; it is not the Edge browser

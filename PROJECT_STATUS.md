@@ -1,17 +1,23 @@
 # Project Status
 
-Last verified: 2026-12-25 (branch `main` / `development` at `57346f0` + docs refresh;
-green CI/QA runs 51661052934 / 51661053095 — Linux, Windows x64 and Windows ARM64).
-Previous verified snapshot: 2026-12-19 (`3e41afa`, runs 50514307828 / 50514307866).
+Last verified: 2026-12-25 locally for 0.3.0 (Rust 1.101.0 + WebKitGTK 4.1.2/2.54.6
+from local deps): `cargo test` 55 rc-core + 10 shell tests pass (`CI=1`, matching
+the headless QA gate), `cargo fmt --check` and `cargo clippy -- -D warnings` clean,
+and `rustchrome-win` checks/clippy clean for `x86_64-pc-windows-gnu` (not linked or
+run on Windows here). CI/QA on GitHub must still confirm the full matrix before a
+release tag.
+Previous verified snapshot: 2026-12-25 for 0.2.5 (`57346f0`, green CI/QA runs
+51661052934 / 51661053095); 2026-12-19 (`3e41afa`, runs 50514307828 / 50514307866).
 
 This file records the *verified* state of the repo on each steward session. It is
 updated when reality changes, not when opinions do.
 
 ## Version and layout
 
-* Current: **0.2.5** on `development` and `main` (same commit). Version bumped in
-  the workspace, both crates, `Cargo.lock` and CI artifact names. Includes the PR
-  #17 bookmarks-page security fix, new-user setup scripts and a landing page.
+* Current: **0.3.0** (roadmap release, in progress locally). Version bumped in
+  the workspace, both crates, `Cargo.lock`, CI, scripts and docs. Adds
+  uBlock-style ad blocking, per-site shield and zoom memory, incognito
+  windows/tabs and keyboard-driven tab search.
 * Workspace: root package is the Linux shell; members `crates/rc-core`,
   `crates/rc-windows`.
 * `src/main.rs` — Linux shell (GTK3 + WebKitGTK).
@@ -83,8 +89,8 @@ Medium / hygiene:
 7. `wire_events` in `rc-windows/src/app.rs` remains ~150 lines.
 8. **#19 (WebView2 ≠ Edge):** documented and improved error/setup UX; replacing
    the shared WebView2 engine with a standalone pure-Rust engine remains out of scope.
-9. **#20 (Windows ARM64):** native CI build, portable zip and published `v0.2.5`
-   asset (`rustchrome-0.2.5-aarch64-windows.zip`).
+9. **#20 (Windows ARM64):** native CI build, portable zip and published `v0.3.0`
+   asset (`rustchrome-0.3.0-aarch64-windows.zip`).
 
 ## Non-goals (deliberate)
 

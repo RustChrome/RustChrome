@@ -9,9 +9,9 @@ Canonical version: [`ROADMAP.md`](https://github.com/RustChrome/RustChrome/blob/
   engines, privacy dashboard, everyday features (bookmark import/export, crash
   restore, tab search, session modes, site rules), QA gates and a release pipeline.
 
-## Shipped — 0.2.3 / 0.2.4 / 0.2.5
+## Shipped — 0.2.3 / 0.2.4 / 0.3.0
 
-* Themes, search-engine choice and the 0.2.4 UI/media fixes; then the 0.2.5
+* Themes, search-engine choice and the 0.2.4 UI/media fixes; then the 0.3.0
   bookmarks-page security fix, setup scripts, landing page and docs refresh.
 
 ## Next
@@ -26,7 +26,7 @@ Canonical version: [`ROADMAP.md`](https://github.com/RustChrome/RustChrome/blob/
 
 ## Later
 
-`.deb`/`.rpm`/Flatpak, macOS (WKWebView), optional Tor transport via Arti (off by
+Flatpak/AppImage, macOS (WKWebView), optional Tor transport via Arti (off by
 default, never described as anonymity), Android.
 
 ## Not planned

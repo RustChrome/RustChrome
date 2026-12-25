@@ -5,6 +5,7 @@
 //! anyway. Handlers capture a tab id, never `self`.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -20,7 +21,7 @@ use webview2_com::{
     DocumentTitleChangedEventHandler, DownloadStartingEventHandler, ExecuteScriptCompletedHandler,
     HistoryChangedEventHandler, NavigationCompletedEventHandler, NavigationStartingEventHandler,
     NewWindowRequestedEventHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler,
-    SourceChangedEventHandler, WebMessageReceivedEventHandler,
+    SourceChangedEventHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler,
 };
 use windows::core::{Interface, BOOL, HSTRING, PWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -83,6 +84,8 @@ struct Tab {
     retries: u8,
     loading: bool,
     is_new_tab: bool,
+    /// Isolated InPrivate controller (incognito tab).
+    incognito: bool,
 }
 
 // ------------------------------------------------------------------------ app
@@ -99,6 +102,9 @@ pub struct App {
     pub tab_search_open: bool,
     pub tab_search_query: String,
     pub sites: Vec<rc_core::features::SiteRule>,
+    pub filters: rc_core::filter::FilterList,
+    pub shields: Vec<rc_core::filter::SiteShield>,
+    pub zooms: BTreeMap<String, f64>,
     /// Live download operations, so the UI can cancel them.
     pub dl_ops: Vec<(u64, ICoreWebView2DownloadOperation)>,
     /// One-shot message shown as a toast in the UI.
@@ -149,6 +155,9 @@ impl App {
             tab_search_open: false,
             tab_search_query: String::new(),
             sites: features::load_sites(),
+            filters: rc_core::filter::load_filters(),
+            shields: rc_core::filter::load_shields(),
+            zooms: rc_core::filter::load_zooms(),
             dl_ops: Vec::new(),
             notice: None,
             bookmarks: store::load_bookmarks(),
@@ -345,6 +354,18 @@ impl App {
     // ------------------------------------------------------------------- tabs
 
     pub fn new_tab(&mut self, url: Option<String>, activate: bool) {
+        self.new_tab_inner(url, activate, false);
+    }
+
+    /// A tab with its own InPrivate WebView2 controller: separate cookie jar,
+    /// cache and storage, isolated from the rest of the window.
+    pub fn new_incognito_tab(&mut self) {
+        self.new_tab_inner(None, true, true);
+        self.notice = Some("Incognito tab: isolated InPrivate storage".into());
+        self.push_state();
+    }
+
+    fn new_tab_inner(&mut self, url: Option<String>, activate: bool, incognito: bool) {
         let id = self.next_id;
         self.next_id += 1;
         let url = url.unwrap_or_default();
@@ -360,6 +381,7 @@ impl App {
             retries: 0,
             loading: false,
             is_new_tab: false,
+            incognito,
         });
         if activate || self.tabs.len() == 1 {
             self.active = self.tabs.len() - 1;
@@ -367,7 +389,7 @@ impl App {
 
         let env = self.env.clone();
         let hwnd = self.hwnd;
-        let in_private = !self.prefs.keep_session;
+        let in_private = incognito || !self.prefs.keep_session;
         let r = webview::create_controller(&env, hwnd, in_private, move |res| {
             with_app(|a| a.on_controller(id, res));
         });
@@ -484,7 +506,8 @@ impl App {
                     } else {
                         String::new()
                     };
-                    let allowed = rc_core::is_allowed_navigation(&uri);
+                    let blocked = with_app_value(|a| a.should_block_for(id, &uri)).unwrap_or(false);
+                    let allowed = rc_core::is_allowed_navigation(&uri) && !blocked;
                     if !allowed {
                         let _ = args.SetCancel(true);
                     }
@@ -494,6 +517,36 @@ impl App {
             }));
             let mut t = 0i64;
             let _ = wv.add_NavigationStarting(&h, &mut t);
+
+            // -- request-level ad/tracker blocking (WebView2 exposes this API)
+            let env = self.env.clone();
+            let _ = wv.AddWebResourceRequestedFilter(
+                &HSTRING::from("*"),
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+            );
+            let h = WebResourceRequestedEventHandler::create(Box::new(move |_s, args| {
+                if let Some(args) = args {
+                    let mut p = PWSTR::null();
+                    let uri = match args.Request() {
+                        Ok(req) if req.Uri(&mut p).is_ok() => webview::take(p),
+                        _ => String::new(),
+                    };
+                    let blocked = with_app_value(|a| a.should_block_for(id, &uri)).unwrap_or(false);
+                    if blocked {
+                        if let Ok(resp) = env.CreateWebResourceResponse(
+                            None,
+                            403,
+                            &HSTRING::from("Blocked"),
+                            &HSTRING::new(),
+                        ) {
+                            let _ = args.SetResponse(&resp);
+                        }
+                    }
+                }
+                Ok(())
+            }));
+            let mut t = 0i64;
+            let _ = wv.add_WebResourceRequested(&h, &mut t);
 
             // -- navigation finished
             let h = NavigationCompletedEventHandler::create(Box::new(move |_s, args| {
@@ -597,6 +650,32 @@ impl App {
 
     // --------------------------------------------------------------- scripts
 
+    /// Per-site shield + EasyList-derived filter decision for a request URL.
+    /// `site` is the requesting tab's document URL.
+    fn should_block_for(&self, id: u64, uri: &str) -> bool {
+        let site = self
+            .tabs
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.url.as_str())
+            .filter(|u| !u.is_empty() && !u.starts_with("about:"));
+        let site_host = site.and_then(rc_core::features::host_of);
+        let target_host = rc_core::features::host_of(uri);
+        let third = target_host
+            .as_deref()
+            .zip(site_host.as_deref())
+            .map(|(a, b)| a != b);
+        rc_core::filter::should_block(
+            &self.filters,
+            &self.shields,
+            uri,
+            site_host.as_deref(),
+            third,
+            self.prefs.block_ads,
+            self.prefs.block_trackers,
+        )
+    }
+
     fn reinstall_scripts(&mut self, idx: usize) {
         let (Some(wv), id) = (
             self.tabs.get(idx).and_then(|t| t.webview.clone()),
@@ -609,6 +688,23 @@ impl App {
 
         if self.prefs.antifp {
             let js = privacy::antifp_js(self.seed, self.prefs.strict);
+            privacy::add_script(&wv, &js, move |sid| {
+                with_app(move |a| a.track_script(id, sid))
+            });
+        }
+        if self.prefs.block_ads || self.prefs.block_trackers {
+            let hosts = rc_core::filter::guard_hosts(
+                &self.filters,
+                self.prefs.block_ads,
+                self.prefs.block_trackers,
+            );
+            let default = self.prefs.block_ads || self.prefs.block_trackers;
+            let cosmetics: &[rc_core::filter::CosmeticRule] = if self.prefs.block_ads {
+                &self.filters.cosmetics
+            } else {
+                &[]
+            };
+            let js = rc_core::filter::guard_js(&hosts, &self.shields, default, cosmetics);
             privacy::add_script(&wv, &js, move |sid| {
                 with_app(move |a| a.track_script(id, sid))
             });
@@ -784,13 +880,13 @@ impl App {
             },
             Row {
                 name: "Tracker blocking".into(),
-                state: "partial".into(),
-                note: "Microsoft's tracking-prevention list; the engine exposes no blocked count, so none is shown".into(),
+                state: if self.prefs.block_trackers { "partial" } else { "off" }.into(),
+                note: "EasyPrivacy-derived rules with per-site shield + WebView2 tracking prevention; no blocked count is exposed".into(),
             },
             Row {
                 name: "Ad blocking".into(),
-                state: "off".into(),
-                note: "not implemented".into(),
+                state: if self.prefs.block_ads { "partial" } else { "off" }.into(),
+                note: "EasyList-derived rules, opt-in; custom rules in filters.txt".into(),
             },
         ];
 
@@ -929,6 +1025,7 @@ impl App {
                 t.is_new_tab = false;
             }
         }
+        self.apply_site_zoom(id);
         self.persist_session();
         self.push_state();
     }
@@ -1134,12 +1231,33 @@ impl App {
 
     // ------------------------------------------------------------------- zoom
 
+    fn apply_site_zoom(&mut self, id: u64) {
+        let Some(t) = self.tabs.iter().find(|t| t.id == id) else {
+            return;
+        };
+        let Some(host) = rc_core::features::host_of(&t.url) else {
+            return;
+        };
+        if let Some(z) = self.zooms.get(&host).copied() {
+            if let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) {
+                t.zoom = z;
+                if let Some(c) = &t.controller {
+                    unsafe {
+                        let _ = c.SetZoomFactor(z);
+                    }
+                }
+            }
+        }
+    }
+
     fn set_zoom(&mut self, z: f64) {
         let z = z.clamp(0.25, 5.0);
         self.prefs.zoom = z;
         let _ = self.prefs.save();
         if let Some(t) = self.tabs.get_mut(self.active) {
             t.zoom = z;
+            rc_core::filter::remember_zoom(&mut self.zooms, &t.url, z);
+            let _ = rc_core::filter::save_zooms(&self.zooms);
             if let Some(c) = &t.controller {
                 unsafe {
                     let _ = c.SetZoomFactor(z);
@@ -1329,7 +1447,7 @@ impl App {
 
     fn apply_pref_side_effects(&mut self, key: &str) {
         match key {
-            "theme" | "force_dark" | "antifp" => {
+            "theme" | "force_dark" | "antifp" | "block_ads" | "block_trackers" => {
                 if key == "theme" {
                     window::apply_frame_theme(self.hwnd, self.prefs.is_dark());
                 }
@@ -1538,6 +1656,7 @@ impl App {
                     "title": if t.title.is_empty() { "New Tab" } else { t.title.as_str() },
                     "loading": t.loading,
                     "active": i == self.active,
+                    "incognito": t.incognito,
                 })
             })
             .collect();
@@ -1659,7 +1778,10 @@ impl App {
                 "show_bookmarks": self.prefs.show_bookmarks,
                 "engine": self.prefs.engine,
                 "zoom": self.prefs.zoom,
+                "block_ads": self.prefs.block_ads,
+                "block_trackers": self.prefs.block_trackers,
             },
+            "shields": self.shields,
             "version": env!("CARGO_PKG_VERSION"),
             "runtime": self.runtime,
             "closed": closed,
@@ -1684,6 +1806,23 @@ impl App {
                 }
             }
             "newtab" => self.new_tab(None, true),
+            "incognito" => self.new_incognito_tab(),
+            "toggleshield" => {
+                let url = self
+                    .tabs
+                    .get(self.active)
+                    .map(|t| t.url.clone())
+                    .unwrap_or_default();
+                if let Some(host) = rc_core::features::host_of(&url) {
+                    rc_core::filter::toggle_shield(&host, &mut self.shields);
+                    let _ = rc_core::filter::save_shields(&self.shields);
+                    self.notice = Some(format!("Site shield for {host} toggled"));
+                    for idx in 0..self.tabs.len() {
+                        self.reinstall_scripts(idx);
+                    }
+                    self.push_state();
+                }
+            }
             "closetab" => {
                 let id = msg.id.unwrap_or(0);
                 self.close_tab(id);
@@ -1937,10 +2076,13 @@ impl App {
         const SUB: u32 = 0x6D;
         const ZERO: u32 = 0x30;
 
-        if ctrl && shift && (vk == 0x54 || vk == 0x09) {
-            // Ctrl+Shift+T (reopen) / Ctrl+Shift+Tab (previous tab)
+        if ctrl && shift && (vk == 0x54 || vk == 0x09 || vk == 0x4E) {
+            // Ctrl+Shift+T (reopen), Ctrl+Shift+Tab (previous tab),
+            // Ctrl+Shift+N (incognito tab)
             if vk == 0x54 {
                 self.reopen_closed();
+            } else if vk == 0x4E {
+                self.new_incognito_tab();
             } else {
                 self.cycle_tab(-1);
             }

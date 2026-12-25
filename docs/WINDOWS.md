@@ -5,7 +5,7 @@ Windows build of RustChrome: a native Win32 window driving the WebView2
 GTK3/WebKitGTK build is unchanged and still lives in this repository's root
 package.
 
-Status: **beta (0.2.5)**. It compiles, launches and renders on Windows; treat it
+Status: **beta (0.3.0)**. It compiles, launches and renders on Windows; treat it
 as a working browser shell under active development, not a finished product.
 
 ## Requirements
@@ -42,8 +42,8 @@ release.
 
 ## Install (portable)
 
-1. Run `scripts\setup-windows.ps1` (or download `rustchrome-0.2.5-x86_64-windows.zip`
-   for x64 / `rustchrome-0.2.5-aarch64-windows.zip` for ARM64 from the 0.2.5
+1. Run `scripts\setup-windows.ps1` (or download `rustchrome-0.3.0-x86_64-windows.zip`
+   for x64 / `rustchrome-0.3.0-aarch64-windows.zip` for ARM64 from the 0.3.0
    release assets). The setup script picks the zip for your CPU architecture.
 2. Verify the SHA-256 against the `.sha256` file next to the zip; the setup
    script does this for you.

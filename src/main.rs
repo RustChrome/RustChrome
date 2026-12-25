@@ -1,4 +1,4 @@
-// RustChrome v0.2 — Chrome-look browser shell in Rust (GTK3 + WebKitGTK).
+// RustChrome v0.3.0 — Chrome-look browser shell in Rust (GTK3 + WebKitGTK).
 // Tabs, omnibox with a selectable search engine, bookmarks bar, find-in-page,
 // zoom, downloads.
 
@@ -8,9 +8,11 @@ use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, CssProvider, Entry, EventBox, Image,
     Label, Orientation, ProgressBar, SearchEntry, Separator, Stack, StackTransitionType,
 };
+use rc_core::filter::{self, FilterList, SiteShield};
 use rc_core::privacy::{antifp_js, SessionSeed};
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use webkit2gtk::{
@@ -28,6 +30,8 @@ const EXT_PAGE: &str = "about:rustchrome-extensions";
 const BOOKMARKS_PAGE: &str = "about:rustchrome-bookmarks";
 const PRIVACY_PAGE: &str = "about:rustchrome-privacy";
 const SETUP_PAGE: &str = "about:rustchrome-setup";
+
+mod incognito;
 
 /// RUSTCHROME_PROBE=<file>: load the probe page, dump its report, exit.
 /// Reported once, on the first finished load, so the QA workflow can measure
@@ -145,6 +149,7 @@ headerbar button.titlebutton:hover { background: @rc_header_hover; border-radius
 #toolbar { background: @rc_toolbar; padding: 4px 8px; }
 #toolbar button { background: transparent; border: none; padding: 6px; border-radius: 999px;
                   color: @rc_tab; }
+.tablabel.active { background: @rc_tab_active; color: @rc_tab_active_fg; }
 #toolbar button:hover { background: @rc_surface; color: @rc_fg; }
 #toolbar button:disabled { color: @rc_disabled; }
 #urlem { font-size: 14px; background: @rc_field; border: 1px solid transparent; border-radius: 999px;
@@ -182,6 +187,7 @@ struct Tab {
     label: Label,
     title: RefCell<String>,
     uri: RefCell<String>,
+    host: RefCell<String>,
     zoom: Cell<f64>,
 }
 
@@ -233,6 +239,11 @@ struct App {
     active: Cell<usize>,
     next_id: Cell<u64>,
     zoom: Cell<f64>,
+    filters: FilterList,
+    shields: RefCell<Vec<SiteShield>>,
+    zooms: RefCell<BTreeMap<String, f64>>,
+    guard_script: RefCell<Option<webkit2gtk::UserScript>>,
+    incognito: Rc<RefCell<Vec<Rc<incognito::Incognito>>>>,
 }
 
 fn data_dir() -> PathBuf {
@@ -888,6 +899,11 @@ impl App {
             active: Cell::new(0),
             next_id: Cell::new(1),
             zoom: Cell::new(zoom_now),
+            filters: filter::load_filters(),
+            shields: RefCell::new(filter::load_shields()),
+            zooms: RefCell::new(filter::load_zooms()),
+            guard_script: RefCell::new(None),
+            incognito: Rc::new(RefCell::new(Vec::new())),
         });
         *me.me.borrow_mut() = Rc::downgrade(&me);
         me.wire(
@@ -904,6 +920,7 @@ impl App {
         me.setup_downloads();
         me.install_extensions();
         me.sync_fp_script();
+        me.sync_guard_script();
         me.startup_tabs();
         me
     }
@@ -1092,6 +1109,7 @@ impl App {
                         std::process::exit(0);
                     }
                     (true, _, "A") if shift => a.tab_search_dialog(),
+                    (true, _, "N") if shift => a.open_incognito(),
                     (true, _, "f") | (true, _, "F") => a.show_find(),
                     (false, _, "Escape") => a.hide_find(),
                     (true, _, "d") | (true, _, "D") => a.toggle_bookmark(),
@@ -1230,6 +1248,45 @@ impl App {
             }
             true
         });
+        {
+            let filters = self.filters.clone();
+            let shields = self.shields.clone();
+            view.connect_decide_policy(move |v, decision, kind| {
+                if kind != PolicyDecisionType::NavigationAction {
+                    return false;
+                }
+                let Some(nav) = decision.downcast_ref::<NavigationPolicyDecision>() else {
+                    return false;
+                };
+                let Some(req) = nav.navigation_action().and_then(|a| a.request()) else {
+                    return false;
+                };
+                let Some(target) = req.uri().map(|s| s.to_string()) else {
+                    return false;
+                };
+                let site = v.uri().map(|s| s.to_string());
+                let site_host = site.as_deref().and_then(rc_core::features::host_of);
+                let target_host = rc_core::features::host_of(&target);
+                let third = target_host
+                    .as_deref()
+                    .zip(site_host.as_deref())
+                    .map(|(a, b)| a != b);
+                let prefs = rc_core::store::Prefs::load();
+                if filter::should_block(
+                    &filters,
+                    &shields.borrow(),
+                    &target,
+                    site_host.as_deref(),
+                    third,
+                    prefs.block_ads,
+                    prefs.block_trackers,
+                ) {
+                    decision.ignore();
+                    return true;
+                }
+                false
+            });
+        }
         view.set_hexpand(true);
         view.set_vexpand(true);
         let bg = hex_rgba(
@@ -1290,6 +1347,7 @@ impl App {
             label,
             title: RefCell::new(String::new()),
             uri: RefCell::new(String::new()),
+            host: RefCell::new(String::new()),
             zoom: Cell::new(self.zoom.get()),
         });
         self.tabs.borrow_mut().push(tab.clone());
@@ -1325,6 +1383,7 @@ impl App {
                     raw
                 };
                 *t.uri.borrow_mut() = shown;
+                a.sync_site_zoom(&t);
                 if a.index_of(&t) == a.active.get() {
                     if !a.entry.has_focus() && a.entry.text() != t.uri.borrow().as_str() {
                         a.entry.set_text(&t.uri.borrow());
@@ -1536,6 +1595,14 @@ impl App {
                 None,
             );
             tab.uri.borrow_mut().clear();
+            tab.host.borrow_mut().clear();
+            let z = rc_core::store::Prefs::load().zoom;
+            tab.zoom.set(z);
+            tab.view.set_zoom_level(z);
+            if self.index_of(tab) == self.active.get() {
+                self.zoom.set(z);
+                self.apply_ui_zoom(z);
+            }
             self.entry.set_text("");
         } else {
             self.entry.set_text(&url);
@@ -1610,6 +1677,8 @@ impl App {
                 ("Anti-fingerprinting".to_string(), on(antifp)),
                 ("Strict mode".to_string(), on(strict)),
                 ("Theme".to_string(), self.theme.borrow().clone()),
+                ("EasyList ad filtering".to_string(), on(rc_core::store::Prefs::load().block_ads)),
+                ("Tracker blocking".to_string(), on(rc_core::store::Prefs::load().block_trackers)),
             ],
             protections: vec![
                 Row {
@@ -1671,13 +1740,13 @@ impl App {
                 },
                 Row {
                     name: "Tracker blocking".to_string(),
-                    state: "partial".to_string(),
-                    note: "ITP only; WebKitGTK exposes no blocked-request count".to_string(),
+                    state: if rc_core::store::Prefs::load().block_trackers { "partial" } else { "off" }.to_string(),
+                    note: "EasyPrivacy-derived host rules, per-site shield, ITP; WebKitGTK has no request-level API, so static subresources are not all covered".to_string(),
                 },
                 Row {
                     name: "Ad blocking".to_string(),
-                    state: "off".to_string(),
-                    note: "not implemented".to_string(),
+                    state: if rc_core::store::Prefs::load().block_ads { "partial" } else { "off" }.to_string(),
+                    note: "EasyList-derived rules, opt-in; add custom rules in filters.txt".to_string(),
                 },
                 Row {
                     name: "Session storage".to_string(),
@@ -1695,6 +1764,7 @@ impl App {
                 "In-memory storage means logins do not survive a restart; that is deliberate.".to_string(),
                 "Font metrics and the GPU model cannot be normalised.".to_string(),
                 "No blocker statistics: the engine does not report how many requests ITP stopped.".to_string(),
+                "WebKitGTK 4.1 has no request-level filtering API: shields block navigation policy decisions and dynamic network APIs, but cannot stop every parser-loaded subresource.".to_string(),
             ],
         }
     }
@@ -1821,7 +1891,8 @@ impl App {
         dlg.show();
     }
 
-    /// Ctrl+Shift+A: filter open tabs by title or address and switch to one.
+    /// Ctrl+Shift+A: keyboard-driven tab switcher. Type to filter, ↑/↓ to move,
+    /// Enter to switch, Esc to dismiss.
     fn tab_search_dialog(&self) {
         let dlg = gtk::Dialog::with_buttons(
             Some("Search tabs"),
@@ -1829,61 +1900,145 @@ impl App {
             gtk::DialogFlags::MODAL,
             &[("Close", gtk::ResponseType::Close)],
         );
-        dlg.set_default_size(460, 340);
+        dlg.set_default_size(520, 340);
         let area = dlg.content_area();
         let entry = Entry::new();
-        entry.set_placeholder_text(Some("Search tabs by title or address"));
+        entry.set_placeholder_text(Some("Type a title or address, then ↑/↓ and Enter"));
         area.pack_start(&entry, false, false, 6);
         let list = GtkBox::new(Orientation::Vertical, 2);
         area.pack_start(&list, true, true, 0);
+        let hint = Label::new(Some("↑/↓ select · Enter switch · Esc close"));
+        area.pack_end(&hint, false, false, 4);
 
+        let selected = Rc::new(Cell::new(0usize));
+        let hits: Rc<RefCell<Vec<usize>>> = Rc::new(RefCell::new(Vec::new()));
+        let buttons: Rc<RefCell<Vec<Button>>> = Rc::new(RefCell::new(Vec::new()));
+        let activate = {
+            let a = self.rc();
+            let dlg = dlg.clone();
+            let hits = hits.clone();
+            let selected = selected.clone();
+            Rc::new(move || {
+                if let Some(&idx) = hits.borrow().get(selected.get()) {
+                    if let Some(t) = a.tabs.borrow().get(idx).cloned() {
+                        a.activate(&t);
+                    }
+                    dlg.close();
+                }
+            })
+        };
+        let paint = {
+            let buttons = buttons.clone();
+            move |sel: usize| {
+                for (i, b) in buttons.borrow().iter().enumerate() {
+                    if i == sel {
+                        b.style_context().add_class("active");
+                    } else {
+                        b.style_context().remove_class("active");
+                    }
+                }
+            }
+        };
         let rebuild = {
             let a = self.rc();
             let list = list.clone();
-            let dlg = dlg.clone();
-            move |query: &str| {
+            let hits = hits.clone();
+            let buttons = buttons.clone();
+            let selected = selected.clone();
+            let paint = paint.clone();
+            let activate = activate.clone();
+            Rc::new(move |query: &str| {
                 for child in list.children() {
                     list.remove(&child);
                 }
+                buttons.borrow_mut().clear();
                 let pairs: Vec<(String, String)> = a
                     .tabs
                     .borrow()
                     .iter()
                     .map(|t| (t.title.borrow().clone(), t.uri.borrow().clone()))
                     .collect();
-                for idx in rc_core::features::match_tabs(query, &pairs)
+                let found: Vec<usize> = rc_core::features::match_tabs(query, &pairs)
                     .into_iter()
                     .take(12)
-                {
+                    .collect();
+                *hits.borrow_mut() = found.clone();
+                selected.set(0);
+                for (pos, idx) in found.into_iter().enumerate() {
                     let (title, uri) = pairs[idx].clone();
                     let label = if title.is_empty() { uri.clone() } else { title };
                     let btn = Button::with_label(&format!("{label}  —  {uri}"));
                     btn.set_relief(gtk::ReliefStyle::None);
                     btn.style_context().add_class("tablabel");
-                    let a2 = a.clone();
-                    let dlg2 = dlg.clone();
+                    let pos = Rc::new(Cell::new(pos));
+                    let selected = selected.clone();
+                    let activate = activate.clone();
                     btn.connect_clicked(move |_| {
-                        if let Some(t) = a2.tabs.borrow().get(idx).cloned() {
-                            a2.activate(&t);
-                        }
-                        dlg2.close();
+                        selected.set(pos.get());
+                        activate();
                     });
                     list.pack_start(&btn, false, false, 0);
-                    btn.show();
+                    buttons.borrow_mut().push(btn);
                 }
-            }
+                paint(0);
+                list.show_all();
+            })
         };
         rebuild("");
         {
             let rebuild = rebuild.clone();
             entry.connect_changed(move |e| rebuild(&e.text()));
         }
+        let keys = {
+            let dlg = dlg.clone();
+            let hits = hits.clone();
+            let selected = selected.clone();
+            let paint = paint.clone();
+            let activate = activate.clone();
+            Rc::new(move |ev: &gtk::gdk::EventKey| -> gtk::glib::Propagation {
+                let key = ev.keyval().name().unwrap_or_default();
+                let n = hits.borrow().len();
+                match key.as_str() {
+                    "Up" | "ISO_Left_Tab" => {
+                        if n > 0 {
+                            selected.set((selected.get() + n - 1) % n);
+                            paint(selected.get());
+                        }
+                        gtk::glib::Propagation::Stop
+                    }
+                    "Down" | "Tab" => {
+                        if n > 0 {
+                            selected.set((selected.get() + 1) % n);
+                            paint(selected.get());
+                        }
+                        gtk::glib::Propagation::Stop
+                    }
+                    "Return" | "KP_Enter" => {
+                        if n > 0 {
+                            activate();
+                        } else {
+                            dlg.close();
+                        }
+                        gtk::glib::Propagation::Stop
+                    }
+                    "Escape" => {
+                        dlg.close();
+                        gtk::glib::Propagation::Stop
+                    }
+                    _ => gtk::glib::Propagation::Proceed,
+                }
+            })
+        };
+        {
+            let keys = keys.clone();
+            entry.connect_key_press_event(move |_, ev| keys(ev));
+        }
+        {
+            let keys = keys.clone();
+            dlg.connect_key_press_event(move |_, ev| keys(ev));
+        }
+        dlg.connect_response(|d, _| d.close());
         area.show_all();
-        let rebuild = rebuild.clone();
-        dlg.connect_response(move |d, _| {
-            d.close();
-            let _ = &rebuild;
-        });
         dlg.show();
         entry.grab_focus();
     }
@@ -2084,6 +2239,88 @@ impl App {
             self.ucm.add_script(&script);
             *self.fp_script.borrow_mut() = Some(script);
         }
+    }
+
+    /// Inject the EasyList-derived network guard into every frame. The shield
+    /// overrides are embedded in the script so per-site toggles take effect on
+    /// the next load without rebuilding each tab's content manager.
+    fn sync_guard_script(&self) {
+        if let Some(old) = self.guard_script.borrow_mut().take() {
+            self.ucm.remove_script(&old);
+        }
+        let prefs = rc_core::store::Prefs::load();
+        let hosts = filter::guard_hosts(&self.filters, prefs.block_ads, prefs.block_trackers);
+        let default = prefs.block_ads || prefs.block_trackers;
+        let cosmetics: &[filter::CosmeticRule] = if prefs.block_ads {
+            &self.filters.cosmetics
+        } else {
+            &[]
+        };
+        let payload = filter::guard_js(&hosts, &self.shields.borrow(), default, cosmetics);
+        let script = webkit2gtk::UserScript::new(
+            &payload,
+            UserContentInjectedFrames::AllFrames,
+            webkit2gtk::UserScriptInjectionTime::Start,
+            &[],
+            &[],
+        );
+        self.ucm.add_script(&script);
+        *self.guard_script.borrow_mut() = Some(script);
+    }
+
+    /// Apply remembered per-site zoom when a tab moves to a different host;
+    /// fall back to the global zoom preference.
+    fn sync_site_zoom(&self, tab: &Rc<Tab>) {
+        let new_host = rc_core::features::host_of(&tab.uri.borrow()).unwrap_or_default();
+        if new_host == *tab.host.borrow() || new_host.is_empty() {
+            return;
+        }
+        *tab.host.borrow_mut() = new_host.clone();
+        let z = self
+            .zooms
+            .borrow()
+            .get(&new_host)
+            .copied()
+            .unwrap_or_else(|| rc_core::store::Prefs::load().zoom);
+        tab.zoom.set(z);
+        tab.view.set_zoom_level(z);
+        if self.index_of(tab) == self.active.get() {
+            self.zoom.set(z);
+            self.apply_ui_zoom(z);
+        }
+    }
+
+    /// Toggle the per-site shield for the active tab's host.
+    fn toggle_site_shield(&self) {
+        let Some(t) = self.current_tab() else { return };
+        let host = t.uri.borrow().clone();
+        let Some(host) = rc_core::features::host_of(&host) else {
+            self.info("Open a web page first to configure its site shield.");
+            return;
+        };
+        let mut shields = self.shields.borrow_mut();
+        let enabled = filter::toggle_shield(&host, &mut shields);
+        if let Err(e) = filter::save_shields(&shields) {
+            eprintln!("shield save failed: {e}");
+        }
+        drop(shields);
+        self.sync_guard_script();
+        self.info(&format!(
+            "Site shield for {host}: {}",
+            if enabled { "on" } else { "off" }
+        ));
+    }
+
+    fn open_incognito(&self) {
+        let Some(app) = self.window.application() else {
+            return;
+        };
+        incognito::Incognito::open(
+            &app,
+            self.incognito.clone(),
+            &self.filters,
+            self.shields.borrow().clone(),
+        );
     }
 
     fn apply_fingerprint_mode(&self) {
@@ -2307,6 +2544,26 @@ impl App {
         }
         self.apply_ui_zoom(z);
         set_pref_f64("zoom", z);
+        if let Some(t) = self.current_tab() {
+            let uri = t.uri.borrow().clone();
+            let mut zooms = self.zooms.borrow_mut();
+            filter::remember_zoom(&mut zooms, &uri, z);
+            if let Err(e) = filter::save_zooms(&zooms) {
+                eprintln!("zoom save failed: {e}");
+            }
+        }
+    }
+
+    fn reset_site_zoom(&self) {
+        let Some(t) = self.current_tab() else { return };
+        let uri = t.uri.borrow().clone();
+        if let Some(host) = rc_core::features::host_of(&uri) {
+            let mut zooms = self.zooms.borrow_mut();
+            zooms.remove(&host);
+            let _ = filter::save_zooms(&zooms);
+        }
+        let z = rc_core::store::Prefs::load().zoom;
+        self.set_zoom(z);
     }
 
     /// Chrome itself (tabs, toolbar, address bar) follows the content zoom.
@@ -2609,6 +2866,64 @@ impl App {
             sub.show_all();
             mi_theme.set_submenu(Some(&sub));
         }
+        let mi_incog = add("New incognito window  (Ctrl+Shift+N)");
+        {
+            let a = self.rc();
+            mi_incog.connect_activate(move |_| a.open_incognito());
+        }
+        let host = self
+            .current_tab()
+            .and_then(|t| rc_core::features::host_of(&t.uri.borrow()));
+        let shield_on = host.as_deref().map(|h| {
+            filter::shield_enabled(&self.shields.borrow(), h, {
+                let p = rc_core::store::Prefs::load();
+                p.block_ads || p.block_trackers
+            })
+        });
+        let mi_shield = add(&match (&host, shield_on) {
+            (Some(h), Some(on)) => {
+                format!("Site shield for {h}: {}", if on { "on" } else { "off" })
+            }
+            _ => "Site shield  (current site)".to_string(),
+        });
+        {
+            let a = self.rc();
+            mi_shield.connect_activate(move |_| a.toggle_site_shield());
+        }
+        let prefs_now = rc_core::store::Prefs::load();
+        let mi_trackers = add(if prefs_now.block_trackers {
+            "Tracker blocking: on"
+        } else {
+            "Tracker blocking: off"
+        });
+        {
+            let a = self.rc();
+            mi_trackers.connect_activate(move |_| {
+                let mut p = rc_core::store::Prefs::load();
+                p.block_trackers = !p.block_trackers;
+                let _ = p.save();
+                a.sync_guard_script();
+            });
+        }
+        let mi_ads = add(if prefs_now.block_ads {
+            "EasyList ad filtering: on"
+        } else {
+            "EasyList ad filtering: off"
+        });
+        {
+            let a = self.rc();
+            mi_ads.connect_activate(move |_| {
+                let mut p = rc_core::store::Prefs::load();
+                p.block_ads = !p.block_ads;
+                let _ = p.save();
+                a.sync_guard_script();
+            });
+        }
+        let mi_zsite = add("Reset zoom for this site");
+        {
+            let a = self.rc();
+            mi_zsite.connect_activate(move |_| a.reset_site_zoom());
+        }
         let mi_quit = add("Quit");
         mi_quit.connect_activate(move |_| std::process::exit(0));
 
@@ -2641,6 +2956,12 @@ impl App {
         menu.append(&mi_force);
         menu.append(&mi_engine);
         menu.append(&mi_theme);
+        menu.append(&gtk::SeparatorMenuItem::new());
+        menu.append(&mi_incog);
+        menu.append(&mi_shield);
+        menu.append(&mi_trackers);
+        menu.append(&mi_ads);
+        menu.append(&mi_zsite);
         menu.append(&gtk::SeparatorMenuItem::new());
         menu.append(&mi_quit);
         menu.show_all();

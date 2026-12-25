@@ -52,12 +52,20 @@ None currently tracked.
   without Edge. Bundling a pure-Rust replacement engine is out of scope.
 * **#20 (implemented, verified on `windows-11-arm`):** Windows ARM64 native build,
   smoke/probe/compat gates and portable `aarch64` zip in CI/QA; architecture-aware
-  setup script; asset published in `v0.2.5`.
+  setup script; asset published in `v0.3.0`.
 
 ## Low
 
 9. Stale doc micro-claims (README binary size, timing and line count). Corrected
    to match the measured QA numbers and current workspace layout.
+
+10. **WebKitGTK 4.1 blocking is partial.** There is no request-level API, so
+    Linux enforces navigation policy plus an injected `fetch`/XHR/`src` guard;
+    parser-loaded subresources can still load. Do not describe Linux shields as
+    full request blocking. The 0.3.0 implementation has not been compiled in
+    the local environment; GitHub CI/QA verification is still required.
+
+11. **No `.deb`/`.rpm` packages.** Linux ships as a portable tarball only.
 
 ## Interactive test harness — VERIFIED (real-runner, 2026-11-27)
 

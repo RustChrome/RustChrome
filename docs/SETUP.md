@@ -1,4 +1,4 @@
-# Set up RustChrome 0.2.5
+# Set up RustChrome 0.3.0
 
 On first launch the browser opens `about:rustchrome-setup`, a quick-start page
 that shows your current theme, search engine, session mode and privacy setting
@@ -7,7 +7,7 @@ and points to the real controls. Reopen it from ⋮ → First-run setup.
 The public landing page is https://rustchrome.github.io/RustChrome/.
 
 New here? Start at the [landing page](../site/index.html) or follow the short
-paths below. Builds are attached to the GitHub release tagged `v0.2.5`.
+paths below. Builds are attached to the GitHub release tagged `v0.3.0`.
 
 ## Linux (x86_64)
 
@@ -17,10 +17,10 @@ curl -fsSL https://raw.githubusercontent.com/RustChrome/RustChrome/development/s
 
 Or, from a checkout: `bash scripts/setup-linux.sh`. Requirements: GTK3 and
 WebKitGTK 4.1 (`gtk3`, `webkit2gtk-4.1`). The script verifies the published
-`.sha256` before installing to `~/.local/share/rustchrome/app-0.2.5`, links
+`.sha256` before installing to `~/.local/share/rustchrome/app-0.3.0`, links
 `~/.local/bin/rustchrome` and writes a desktop entry.
 
-Manual: download `rustchrome-0.2.5-x86_64-linux.tar.gz` and its `.sha256`, run
+Manual: download `rustchrome-0.3.0-x86_64-linux.tar.gz` and its `.sha256`, run
 `sha256sum -c`, extract, then `./rustchrome`.
 
 ## Windows (x64 and ARM64)
