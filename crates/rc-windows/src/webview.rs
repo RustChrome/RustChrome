@@ -112,6 +112,17 @@ pub fn set_rasterization(ctrl: &ICoreWebView2Controller, scale: f64) {
     }
 }
 
+/// Honour `app-region: drag` in the page. `false` on runtimes without it.
+pub fn enable_drag_regions(webview: &ICoreWebView2) -> bool {
+    unsafe {
+        webview
+            .Settings()
+            .and_then(|s| s.cast::<ICoreWebView2Settings9>())
+            .and_then(|s| s.SetIsNonClientRegionSupportEnabled(true))
+            .is_ok()
+    }
+}
+
 pub fn create_controller(
     env: &ICoreWebView2Environment,
     hwnd: HWND,

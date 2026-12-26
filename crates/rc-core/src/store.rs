@@ -51,6 +51,11 @@ pub struct Prefs {
     pub block_ads: bool,
     /// EasyPrivacy-derived tracker blocking with a per-site shield (on by default).
     pub block_trackers: bool,
+    /// Hide the system title bar and put the tab strip in its place (Windows
+    /// shell only). On for new profiles; a file written before this key existed
+    /// reads as off, so upgrading does not restyle anyone's window.
+    #[serde(default)]
+    pub tabs_in_titlebar: bool,
 }
 
 impl Default for Prefs {
@@ -72,6 +77,7 @@ impl Default for Prefs {
             setup_seen: false,
             block_ads: false,
             block_trackers: true,
+            tabs_in_titlebar: true,
         }
     }
 }
@@ -147,6 +153,7 @@ impl Prefs {
             "autoclear" => self.autoclear,
             "block_ads" => self.block_ads,
             "block_trackers" => self.block_trackers,
+            "tabs_in_titlebar" => self.tabs_in_titlebar,
             "theme" => self.is_dark(),
             _ => return None,
         })
@@ -185,6 +192,9 @@ impl Prefs {
             "block_ads" => self.block_ads = value.as_bool().unwrap_or(self.block_ads),
             "block_trackers" => {
                 self.block_trackers = value.as_bool().unwrap_or(self.block_trackers)
+            }
+            "tabs_in_titlebar" => {
+                self.tabs_in_titlebar = value.as_bool().unwrap_or(self.tabs_in_titlebar)
             }
             "engine" => {
                 if let Some(id) = value.as_str() {
@@ -375,6 +385,19 @@ mod tests {
         let s = serde_json::to_string(&p).unwrap();
         let back: Prefs = serde_json::from_str(&s).unwrap();
         assert!(!back.autoclear);
+    }
+
+    #[test]
+    fn tabs_in_titlebar_is_on_for_new_profiles_only() {
+        assert!(Prefs::default().tabs_in_titlebar);
+        let upgraded: Prefs = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+        assert!(!upgraded.tabs_in_titlebar);
+        assert!(upgraded.block_trackers, "other keys keep their defaults");
+
+        let mut p = upgraded;
+        assert!(p.set_json("tabs_in_titlebar", &serde_json::json!(true)));
+        let back: Prefs = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.get_bool("tabs_in_titlebar"), Some(true));
     }
 
     #[test]

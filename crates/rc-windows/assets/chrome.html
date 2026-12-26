@@ -86,6 +86,16 @@
   }
   #newtab:hover { background: var(--tab-hover); color: var(--text); }
 
+  /* Tabs in the title bar: this row is the caption. The window owns the 4px
+     above it (top resize edge) and the native buttons in the reserved corner
+     (3 x 46px); the rest of the padding stays free to drag the window by. */
+  .titlebar-tabs #headerbar {
+    min-height: 36px; padding-top: 0; padding-right: calc(138px + 40px);
+    app-region: drag;
+  }
+  .titlebar-tabs .tab, .titlebar-tabs #newtab { app-region: no-drag; }
+  .titlebar-tabs #newtab { flex: 0 0 auto; }
+
   /* toolbar */
   #toolbar { display: flex; align-items: center; gap: 2px; padding: 4px 8px; background: var(--toolbar); }
   .tb {
@@ -298,6 +308,11 @@
     <select id="engine"></select>
   </div>
 
+  <div class="row" id="titlebar-row">
+    <div><div class="label">Tabs in title bar</div><div class="hint">Hide the system title bar and put tabs at the top of the window</div></div>
+    <button class="toggle" data-pref="tabs_in_titlebar"></button>
+  </div>
+
   <div class="row">
     <div><div class="label">Strict mode</div><div class="hint">Deny WebGL and remove WebRTC entirely. Breaks some sites; off by default.</div></div>
     <button class="toggle" data-pref="strict"></button>
@@ -424,6 +439,8 @@
   function render(s) {
     state = s;
     document.documentElement.dataset.theme = s.prefs.theme || "light";
+    document.documentElement.classList.toggle("titlebar-tabs", s.titlebar.tabs);
+    $("titlebar-row").classList.toggle("hidden", !s.titlebar.supported);
 
     const tabs = $("tabs");
     tabs.textContent = "";

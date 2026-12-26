@@ -33,6 +33,7 @@ the dashboard — already lives in `rc-core` and is tested there.
 | `dashboard.rs` | the one renderer for the privacy dashboard |
 | `crates/rc-windows/src/main.rs` | process entry, DPI awareness, single-instance mutex |
 | `window.rs` | Win32 window, work-area clamping, DWM frame theming |
+| `titlebar.rs` | tabs in the title bar: frame removal, native caption buttons, Snap Layouts |
 | `webview.rs` | WebView2 environment/controller lifecycle and failure reporting |
 | `app.rs` | tabs, navigation, downloads, permissions, layout |
 | `chrome.rs` | the HTML UI bridge: message types, load, post |
