@@ -85,6 +85,9 @@ page with match counts, bookmarks with a bar, downloads with progress and a
 "Show" action, light/dark themes, force-dark pages, settings, userscripts,
 new-identity, and a clean shutdown that clears browsing data before exiting.
 
+New profiles put the tabs in the title bar. **Settings > Tabs in title bar**
+switches back to the system one; upgraded profiles start with it off.
+
 ## Where your data lives
 
 | Path | Contents |

@@ -28,7 +28,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::{chrome, downloads, pages, privacy, webview, window};
+use crate::{chrome, downloads, pages, privacy, titlebar, webview, window};
 
 /// Process start, for the startup measurement.
 pub static STARTUP: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
@@ -132,6 +132,9 @@ pub struct App {
     pub compat: Option<String>,
     pub compat_queue: Vec<String>,
     pub compat_results: Vec<Value>,
+    /// The runtime can make the tab strip a drag area. Without that the window
+    /// could not be moved, so the system title bar stays.
+    titlebar_supported: bool,
 }
 
 impl App {
@@ -186,6 +189,7 @@ impl App {
                 Vec::new()
             },
             compat_results: Vec::new(),
+            titlebar_supported: true,
         }
     }
 
@@ -206,7 +210,8 @@ impl App {
             "boot: hwnd={:?} runtime={}",
             self.hwnd.0, self.runtime
         ));
-        window::apply_frame_theme(self.hwnd, self.prefs.is_dark());
+        self.apply_titlebar();
+        self.apply_frame_theme();
         let env = self.env.clone();
         let hwnd = self.hwnd;
         let in_private = !self.prefs.keep_session;
@@ -274,6 +279,11 @@ impl App {
             }
         };
         privacy::configure(&created.webview, &self.prefs, true);
+        // Must precede the first navigation; the setting is read on commit.
+        self.titlebar_supported = webview::enable_drag_regions(&created.webview);
+        if !self.titlebar_supported {
+            self.apply_titlebar();
+        }
 
         unsafe {
             let mut token = 0i64;
@@ -346,9 +356,21 @@ impl App {
             },
         });
         chrome::load(&created.webview);
-        window::apply_frame_theme(self.hwnd, self.prefs.is_dark());
+        self.apply_frame_theme();
         self.relayout();
         self.push_state();
+    }
+
+    fn apply_titlebar(&self) {
+        titlebar::set_enabled(
+            self.hwnd,
+            self.prefs.tabs_in_titlebar && self.titlebar_supported,
+        );
+    }
+
+    fn apply_frame_theme(&self) {
+        window::apply_frame_theme(self.hwnd, self.prefs.is_dark());
+        titlebar::set_palette(self.hwnd, &self.prefs.palette());
     }
 
     // ------------------------------------------------------------------- tabs
@@ -1449,7 +1471,7 @@ impl App {
         match key {
             "theme" | "force_dark" | "antifp" | "block_ads" | "block_trackers" => {
                 if key == "theme" {
-                    window::apply_frame_theme(self.hwnd, self.prefs.is_dark());
+                    self.apply_frame_theme();
                 }
                 for idx in 0..self.tabs.len() {
                     if key == "antifp" {
@@ -1481,6 +1503,10 @@ impl App {
                         88.0
                     };
                 }
+                self.relayout();
+            }
+            "tabs_in_titlebar" => {
+                self.apply_titlebar();
                 self.relayout();
             }
             _ => {}
@@ -1780,7 +1806,9 @@ impl App {
                 "zoom": self.prefs.zoom,
                 "block_ads": self.prefs.block_ads,
                 "block_trackers": self.prefs.block_trackers,
+                "tabs_in_titlebar": self.prefs.tabs_in_titlebar,
             },
+            "titlebar": { "supported": self.titlebar_supported, "tabs": titlebar::enabled() },
             "shields": self.shields,
             "version": env!("CARGO_PKG_VERSION"),
             "runtime": self.runtime,
@@ -2196,9 +2224,10 @@ impl App {
     pub fn relayout(&self) {
         let (w, h) = window::client_size(self.hwnd);
         let scale = window::dpi_scale(self.hwnd);
+        let top = titlebar::top_inset(self.hwnd);
         let chrome_px = ((self.chrome.as_ref().map(|c| c.height_css).unwrap_or(96.0)) * scale)
             .round()
-            .clamp(0.0, h as f64) as i32;
+            .clamp(0.0, (h - top).max(0) as f64) as i32;
 
         if self.smoke {
             self.trace(&format!(
@@ -2214,7 +2243,7 @@ impl App {
 
         let content = RECT {
             left: 0,
-            top: chrome_px,
+            top: top + chrome_px,
             right: w,
             bottom: h,
         };
@@ -2244,9 +2273,9 @@ impl App {
         if let Some(ch) = &self.chrome {
             let rect = RECT {
                 left: 0,
-                top: 0,
+                top,
                 right: w,
-                bottom: chrome_px,
+                bottom: top + chrome_px,
             };
             webview::set_rasterization(&ch.controller, scale);
             // SAFETY: WebView2 controllers are apartment-threaded and every call
@@ -2277,6 +2306,8 @@ impl App {
                 ));
             }
         }
+        // New webviews are created on top of their siblings.
+        titlebar::layout(self.hwnd);
     }
 
     pub fn on_dpi_changed(&mut self, lp: LPARAM) {
@@ -2420,6 +2451,9 @@ fn pump_until(rx: std::sync::mpsc::Receiver<()>, timeout: Duration) {
 // ------------------------------------------------------------- window messages
 
 pub unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if let Some(res) = titlebar::handle_frame_message(hwnd, msg, wp, lp) {
+        return res;
+    }
     match msg {
         WM_SIZE => {
             with_app(|a| a.relayout());

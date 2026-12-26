@@ -12,6 +12,7 @@ mod chrome;
 mod downloads;
 mod pages;
 mod privacy;
+mod titlebar;
 mod webview;
 mod window;
 
@@ -79,6 +80,8 @@ fn run(smoke: bool, probe: Option<String>) -> Result<(), String> {
     window::register(hinst).map_err(|e| format!("could not register the window class: {e}"))?;
     let hwnd = window::create(hinst, "RustChrome", 1280, 800)
         .map_err(|e| format!("could not create the window: {e}"))?;
+    titlebar::create_buttons(hwnd, hinst)
+        .map_err(|e| format!("could not create the caption buttons: {e}"))?;
 
     let env = webview::create_environment()?;
     let app = Rc::new(RefCell::new(app::App::new(hwnd, env, smoke, probe)));
