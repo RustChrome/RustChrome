@@ -34,6 +34,20 @@ describes the runner conditions and should be read with the caveats unchanged.
 | Startup | 1.9 s | 7.8 s |
 | Binary size | see release asset | 1.13 MB |
 
+## Tab memory saver (0.3.0 post-release)
+
+Inactive tabs no longer keep a full renderer resident forever:
+
+* **Windows (WebView2):** hidden tabs get `MemoryUsageTargetLevel = Low` and are
+  suspended with `TrySuspend`; selecting a tab resumes it and restores Normal.
+* **Linux (WebKitGTK):** switching away swaps the inactive view to `about:blank`
+  (recording its URL) and reloads it on selection. The default cache model is
+  now `DocumentViewer`; `RUSTCHROME_CACHE=browser` restores `WebBrowser`.
+
+These reduce summed tree memory with multiple open tabs; the figures in the
+tables above are still single-page baselines until a multi-tab CI measurement is
+added.
+
 ## How to read that
 
 * **Summed RSS overcounts.** Shared libraries and shared heap are counted once per

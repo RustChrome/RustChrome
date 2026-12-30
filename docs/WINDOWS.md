@@ -81,11 +81,14 @@ engine reports a completed navigation. A watchdog fails the run after 60s.
 
 Tabs (new, close, reopen, Ctrl+Tab cycling), omnibox that normalises input the
 same way the Linux build does, back/forward/reload/stop, per-tab zoom, find in
-page with match counts, bookmarks with a bar, downloads with progress and a
+page with match counts, bookmarks with a bar (toggled in Settings or with
+Ctrl+Shift+B and persisted in `prefs.json`), downloads with progress and a
 "Show" action, light/dark themes, force-dark pages, settings, userscripts,
 new-identity, and a clean shutdown that clears browsing data before exiting.
 
-New profiles put the tabs in the title bar. **Settings > Tabs in title bar**
+New profiles put the tabs in the title bar. Background tabs are hidden, lowered to
+WebView2's low memory target and suspended (`TrySuspend`) to cut multi-tab memory.
+**Settings > Tabs in title bar**
 switches back to the system one; upgraded profiles start with it off.
 
 ## Where your data lives

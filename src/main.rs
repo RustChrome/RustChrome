@@ -136,7 +136,10 @@ headerbar button.titlebutton { background: transparent; border: none; box-shadow
 headerbar button.titlebutton:hover { background: @rc_header_hover; border-radius: 999px; color: @rc_fg; }
 #tabstrip { background: @rc_header; min-height: 40px; padding: 4px 4px 0 4px; }
 .tab { background: transparent; border-radius: 8px 8px 0 0; padding: 0 6px 0 12px;
-       margin: 0 2px 0 0; color: @rc_tab; min-height: 34px; }
+       margin: 0 2px 0 0; color: @rc_tab; min-height: 34px;
+       border-left: 1px solid @rc_line; }
+.tab:first-child { border-left-color: transparent; }
+.tab:hover, .tab.active { border-left-color: transparent; }
 .tab:hover { background: @rc_tab_hover; }
 .tab.active { background: @rc_tab_active; color: @rc_tab_active_fg; }
 .tab label { font-size: 12px; }
@@ -189,6 +192,10 @@ struct Tab {
     uri: RefCell<String>,
     host: RefCell<String>,
     zoom: Cell<f64>,
+    /// Background pages are swapped for about:blank to release their
+    /// renderer memory and reloaded from `sleep_url` when selected again.
+    sleeping: Cell<bool>,
+    sleep_url: RefCell<Option<String>>,
 }
 
 impl Tab {
@@ -1110,6 +1117,7 @@ impl App {
                     }
                     (true, _, "A") if shift => a.tab_search_dialog(),
                     (true, _, "N") if shift => a.open_incognito(),
+                    (true, _, "b") | (true, _, "B") if shift => a.toggle_bookmarks_bar(),
                     (true, _, "f") | (true, _, "F") => a.show_find(),
                     (false, _, "Escape") => a.hide_find(),
                     (true, _, "d") | (true, _, "D") => a.toggle_bookmark(),
@@ -1179,8 +1187,7 @@ impl App {
         }
         self.progress.hide();
         self.findbar.hide();
-        self.bookmarksbar
-            .set_visible(!self.bookmarks.borrow().is_empty());
+        self.refresh_bookmarks_bar();
     }
 
     fn current_tab(&self) -> Option<Rc<Tab>> {
@@ -1349,6 +1356,8 @@ impl App {
             uri: RefCell::new(String::new()),
             host: RefCell::new(String::new()),
             zoom: Cell::new(self.zoom.get()),
+            sleeping: Cell::new(false),
+            sleep_url: RefCell::new(None),
         });
         self.tabs.borrow_mut().push(tab.clone());
 
@@ -1362,6 +1371,9 @@ impl App {
                 let (Some(a), Some(t)) = (a.upgrade(), tw.upgrade()) else {
                     return;
                 };
+                if t.sleeping.get() {
+                    return;
+                }
                 *t.title.borrow_mut() = v.title().map(|s| s.to_string()).unwrap_or_default();
                 t.refresh_label();
                 if a.index_of(&t) == a.active.get() {
@@ -1376,6 +1388,9 @@ impl App {
                 let (Some(a), Some(t)) = (a.upgrade(), tw.upgrade()) else {
                     return;
                 };
+                if t.sleeping.get() {
+                    return;
+                }
                 let raw = v.uri().map(|s| s.to_string()).unwrap_or_default();
                 let shown = if raw == "about:blank" {
                     String::new()
@@ -1540,6 +1555,11 @@ impl App {
         if idx == usize::MAX {
             return;
         }
+        if let Some(prev) = self.current_tab() {
+            if prev.id != tab.id {
+                self.sleep_tab(&prev);
+            }
+        }
         self.active.set(idx);
         for (i, t) in self.tabs.borrow().iter().enumerate() {
             if i == idx {
@@ -1555,9 +1575,40 @@ impl App {
         self.zoom.set(z);
         self.apply_ui_zoom(z);
         self.entry.set_text(&tab.uri.borrow());
+        if tab.sleeping.get() {
+            tab.sleeping.set(false);
+            let target = tab
+                .sleep_url
+                .borrow_mut()
+                .take()
+                .unwrap_or_else(|| NEW_TAB_PAGE.to_string());
+            self.navigate(tab, &target);
+            return;
+        }
         self.update_window_title(tab);
         self.sync_nav();
         self.sync_star();
+    }
+
+    /// Swap an inactive tab's document for about:blank; its URL is restored
+    /// and reloaded when the tab becomes active again. This is RustChrome's
+    /// memory saver on WebKitGTK, the counterpart of WebView2 suspension.
+    fn sleep_tab(&self, tab: &Rc<Tab>) {
+        if tab.sleeping.get() {
+            return;
+        }
+        let target = {
+            let uri = tab.uri.borrow().clone();
+            if uri.is_empty() {
+                NEW_TAB_PAGE.to_string()
+            } else {
+                uri
+            }
+        };
+        *tab.sleep_url.borrow_mut() = Some(target);
+        tab.sleeping.set(true);
+        tab.view.stop_loading();
+        tab.view.load_uri("about:blank");
     }
 
     fn navigate(&self, tab: &Rc<Tab>, input: &str) {
@@ -2420,6 +2471,12 @@ impl App {
         self.sync_star();
     }
 
+    fn toggle_bookmarks_bar(&self) {
+        let now = !get_pref("show_bookmarks").unwrap_or(true);
+        set_pref("show_bookmarks", now);
+        self.refresh_bookmarks_bar();
+    }
+
     fn refresh_bookmarks_bar(&self) {
         for child in self.bookmarksbar.children() {
             self.bookmarksbar.remove(&child);
@@ -2447,7 +2504,8 @@ impl App {
             self.bookmarksbar.pack_start(&btn, false, false, 0);
             btn.show_all();
         }
-        self.bookmarksbar.set_visible(!items.is_empty());
+        let show = get_pref("show_bookmarks").unwrap_or(true);
+        self.bookmarksbar.set_visible(show && !items.is_empty());
     }
 
     fn close_tab(&self, tab: &Rc<Tab>) {
@@ -2617,10 +2675,19 @@ impl App {
         let Some(ctx) = WebContext::default() else {
             return;
         };
-        ctx.set_cache_model(if std::env::var("RUSTCHROME_LEAN").is_ok() {
-            webkit2gtk::CacheModel::DocumentViewer
-        } else {
+        // DocumentViewer keeps a much smaller page/memory cache than the
+        // WebBrowser cache model. `RUSTCHROME_CACHE=browser` restores the old
+        // trade-off; `RUSTCHROME_LEAN=0` is accepted as the same opt-out.
+        let browser_cache = std::env::var("RUSTCHROME_CACHE")
+            .map(|v| v.eq_ignore_ascii_case("browser"))
+            .unwrap_or(false)
+            || std::env::var("RUSTCHROME_LEAN")
+                .map(|v| v == "0")
+                .unwrap_or(false);
+        ctx.set_cache_model(if browser_cache {
             webkit2gtk::CacheModel::WebBrowser
+        } else {
+            webkit2gtk::CacheModel::DocumentViewer
         });
         let win = self.window.clone();
         ctx.connect_download_started(move |_ctx, download| {
@@ -2763,6 +2830,15 @@ impl App {
         {
             let a = self.rc();
             mi_export.connect_activate(move |_| a.export_bookmarks());
+        }
+        let mi_bmbar = add(if get_pref("show_bookmarks").unwrap_or(true) {
+            "Show bookmarks bar  (Ctrl+Shift+B): on"
+        } else {
+            "Show bookmarks bar  (Ctrl+Shift+B): off"
+        });
+        {
+            let a = self.rc();
+            mi_bmbar.connect_activate(move |_| a.toggle_bookmarks_bar());
         }
         let mi_tabs = add("Search tabs…  (Ctrl+Shift+A)");
         {
@@ -2945,6 +3021,7 @@ impl App {
         menu.append(&mi_tabs);
         menu.append(&mi_closed);
         menu.append(&gtk::SeparatorMenuItem::new());
+        menu.append(&mi_bmbar);
         menu.append(&mi_import);
         menu.append(&mi_export);
         menu.append(&gtk::SeparatorMenuItem::new());

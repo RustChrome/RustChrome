@@ -105,6 +105,20 @@ Reported honestly. Nothing here is a roadmap promise.
 8. **Bookmarks are flat.** No folders in the UI, no drag and drop, no "save as"
    for export.
 
+
+### Post-release issue fixes (2026-12-30, #23 / #24 / #25)
+
+* **#23:** tab-strip separators added on Windows and Linux.
+* **#24:** persistent bookmarks-bar toggle in Windows Settings, Linux ⋯ menu and
+  `Ctrl+Shift+B`; bookmark pins still persist in `bookmarks.json`.
+* **#25:** background-tab suspension/low-memory target on WebView2 and
+  `about:blank` sleeping + lean default cache on WebKitGTK.
+* **#26** (experimental macOS shell) was deliberately left untouched.
+* Local verification: `cargo fmt --check`, `cargo clippy --all-targets -- -D
+  warnings`, `cargo test --all-targets` (56 rc-core + 10 shell tests), and cross
+  `cargo check/clippy` for `rustchrome-win` on `x86_64-pc-windows-gnu` passed.
+  Authoritative CI/QA results are recorded on the `development` push.
+
 ### 0.2.5 runs
 
 CI: https://github.com/RustChrome/RustChrome/actions/runs/50514307828 (Linux + Windows x64, pass)

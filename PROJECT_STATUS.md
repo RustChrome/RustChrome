@@ -25,6 +25,18 @@ updated when reality changes, not when opinions do.
 * `crates/rc-core/` — shared core, no GUI deps, 55 tests (11 more shell tests in
   `src/main.rs`).
 
+## 0.3.0 post-release fixes (#23 / #24 / #25, 2026-12-30)
+
+* **#23 tab separators:** short hairline between inactive tabs on both shells.
+* **#24 bookmarks bar:** persistent show/hide toggle (Windows Settings, Linux ⋯
+  menu, `Ctrl+Shift+B` both); bookmarks/pins already persist in `bookmarks.json`.
+* **#25 memory:** Windows suspends hidden tabs via WebView2 `TrySuspend` with
+  `MemoryUsageTargetLevel=Low`; Linux sleeps inactive tabs to `about:blank` and
+  reloads on activation, defaulting to the `DocumentViewer` cache model.
+* **#26 macOS shell:** skipped and untouched as requested.
+* Local checks: 56 `rc-core` + 10 shell tests, fmt and clippy clean; Windows
+  `x86_64-pc-windows-gnu` check/clippy clean (not linked/run locally).
+
 ## Privacy posture (as documented and observed)
 
 One generic machine fingerprint; per-session canvas noise; UA matches the real

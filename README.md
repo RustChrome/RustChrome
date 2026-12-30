@@ -143,7 +143,7 @@ cargo build --release
 | --- | --- |
 | `RUSTCHROME_START_URL` | comma‑separated URLs to open (default `https://www.google.com/`) |
 | `RUSTCHROME_HWACCEL` | `never` / `always` / `ondemand` — memory vs GPU compositing |
-| `RUSTCHROME_LEAN` | WebKit `DocumentViewer` cache model |
+| `RUSTCHROME_CACHE` | `browser` restores WebKit's larger cache model; default is the low-memory `DocumentViewer` (also `RUSTCHROME_LEAN=0`) |
 | `RUSTCHROME_UI_ZOOM` | fixed interface zoom at start |
 </details>
 
@@ -181,7 +181,8 @@ see `ROADMAP.md`.
 ### Shipped in 0.3.0
 
 uBlock‑style ad blocking · per‑site zoom memory · incognito windows · keyboard‑driven
-tab search · optional tracker blocking with a per‑site shield.
+tab search · optional tracker blocking with a per‑site shield · tab separators and a
+toggleable bookmarks bar (`Ctrl+Shift+B`) · background-tab memory saver.
 See [ROADMAP.md](ROADMAP.md) for what remains.
 
 ---

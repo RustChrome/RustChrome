@@ -21,7 +21,8 @@ use webview2_com::{
     DocumentTitleChangedEventHandler, DownloadStartingEventHandler, ExecuteScriptCompletedHandler,
     HistoryChangedEventHandler, NavigationCompletedEventHandler, NavigationStartingEventHandler,
     NewWindowRequestedEventHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler,
-    SourceChangedEventHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler,
+    SourceChangedEventHandler, TrySuspendCompletedHandler, WebMessageReceivedEventHandler,
+    WebResourceRequestedEventHandler,
 };
 use windows::core::{Interface, BOOL, HSTRING, PWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -475,6 +476,7 @@ impl App {
                         self.load_in(idx, &url);
                     }
                 }
+                self.sync_tab_memory();
                 self.relayout();
                 self.push_state();
             }
@@ -1179,18 +1181,47 @@ impl App {
         self.push_state();
     }
 
+    /// Background tabs are hidden, lowered to WebView2's low-memory target and
+    /// suspended; the active tab is resumed and restored to normal memory first.
+    /// Together this is the Chrome-style tab memory saver.
+    fn sync_tab_memory(&mut self) {
+        let active = self.active;
+        for (i, tab) in self.tabs.iter().enumerate() {
+            let (Some(ctrl), Some(wv)) = (tab.controller.clone(), tab.webview.clone()) else {
+                continue;
+            };
+            unsafe {
+                if i == active {
+                    if let Ok(w3) = wv.cast::<ICoreWebView2_3>() {
+                        let _ = w3.Resume();
+                    }
+                    if let Ok(w19) = wv.cast::<ICoreWebView2_19>() {
+                        let _ = w19.SetMemoryUsageTargetLevel(
+                            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+                        );
+                    }
+                    let _ = ctrl.SetIsVisible(true);
+                } else {
+                    let _ = ctrl.SetIsVisible(false);
+                    if let Ok(w19) = wv.cast::<ICoreWebView2_19>() {
+                        let _ = w19
+                            .SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+                    }
+                    if let Ok(w3) = wv.cast::<ICoreWebView2_3>() {
+                        let h = TrySuspendCompletedHandler::create(Box::new(|_hr, _ok| Ok(())));
+                        let _ = w3.TrySuspend(&h);
+                    }
+                }
+            }
+        }
+    }
+
     fn activate(&mut self, id: u64) {
         let Some(idx) = self.tabs.iter().position(|t| t.id == id) else {
             return;
         };
         self.active = idx;
-        for (i, t) in self.tabs.iter().enumerate() {
-            if let Some(c) = &t.controller {
-                unsafe {
-                    let _ = c.SetIsVisible(i == idx);
-                }
-            }
-        }
+        self.sync_tab_memory();
         if let Some(z) = self.tabs.get(idx).map(|t| t.zoom) {
             if let Some(c) = self.tabs[idx].controller.clone() {
                 unsafe {
@@ -2104,13 +2135,22 @@ impl App {
         const SUB: u32 = 0x6D;
         const ZERO: u32 = 0x30;
 
-        if ctrl && shift && (vk == 0x54 || vk == 0x09 || vk == 0x4E) {
+        if ctrl && shift && (vk == 0x54 || vk == 0x09 || vk == 0x4E || vk == 0x42) {
             // Ctrl+Shift+T (reopen), Ctrl+Shift+Tab (previous tab),
-            // Ctrl+Shift+N (incognito tab)
+            // Ctrl+Shift+N (incognito tab), Ctrl+Shift+B (bookmarks bar)
             if vk == 0x54 {
                 self.reopen_closed();
             } else if vk == 0x4E {
                 self.new_incognito_tab();
+            } else if vk == 0x42 {
+                if self
+                    .prefs
+                    .set_json("show_bookmarks", &json!(!self.prefs.show_bookmarks))
+                {
+                    let _ = self.prefs.save();
+                    self.apply_pref_side_effects("show_bookmarks");
+                    self.push_state();
+                }
             } else {
                 self.cycle_tab(-1);
             }

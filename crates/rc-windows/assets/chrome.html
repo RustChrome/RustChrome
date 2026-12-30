@@ -57,11 +57,18 @@
   }
   #tabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; overflow: hidden; }
   .tab {
-    display: flex; align-items: center; gap: 4px;
+    display: flex; align-items: center; gap: 4px; position: relative;
     min-height: 34px; max-width: 240px; min-width: 58px;
     padding: 0 6px 0 12px; margin-right: 2px;
     border-radius: 8px 8px 0 0; color: var(--tab-text);
   }
+  /* A short hairline between inactive tabs, as in Chrome. */
+  .tab + .tab::before {
+    content: ""; position: absolute; left: -2px; top: 9px; bottom: 9px;
+    width: 1px; background: var(--sep);
+  }
+  .tab:hover::before, .tab.active::before,
+  .tab:hover + .tab::before, .tab.active + .tab::before { opacity: 0; }
   .tab:hover { background: var(--tab-hover); }
   .tab.active { background: var(--tab-active-bg); color: var(--tab-active-fg); }
   .tab .title {
@@ -347,6 +354,11 @@
   <div class="row">
     <div><div class="label">Restore tabs after a crash</div><div class="hint">A clean exit closes them; only a crash brings them back</div></div>
     <button class="toggle" data-pref="restore_session"></button>
+  </div>
+
+  <div class="row">
+    <div><div class="label">Show bookmarks bar</div><div class="hint">Pinned bookmarks appear below the toolbar (Ctrl+Shift+B)</div></div>
+    <button class="toggle" data-pref="show_bookmarks"></button>
   </div>
 
   <div class="row">
@@ -874,6 +886,7 @@
     if (ctrl && k === "r") { post({ cmd: "reload" }); e.preventDefault(); return; }
     if (ctrl && k === "f") { openFind(); e.preventDefault(); return; }
     if (ctrl && k === "d") { post({ cmd: "bookmark" }); e.preventDefault(); return; }
+    if (ctrl && e.shiftKey && k === "b") { post({ cmd: "setpref", key: "show_bookmarks", value: !(state && state.prefs && state.prefs.show_bookmarks) }); e.preventDefault(); return; }
     if (ctrl && k === "q") { post({ cmd: "quit" }); e.preventDefault(); return; }
     if (ctrl && (e.key === "+" || e.key === "=")) { post({ cmd: "zoom", value: 0.1 }); e.preventDefault(); return; }
     if (ctrl && e.key === "-") { post({ cmd: "zoom", value: -0.1 }); e.preventDefault(); return; }
